@@ -1,4 +1,4 @@
-name: Build BREYDE VPN Android server (fallback)
+name: Build BREYDE VPN Android server (bundled WireGuard)
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Check private source token
         env:
@@ -30,6 +30,39 @@ jobs:
           path: private-source
           persist-credentials: false
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.x"
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build bundled WireGuard engine and control helper for ARM
+        working-directory: private-source
+        run: |
+          set -euo pipefail
+          mkdir -p breyde-vpn-server/app/src/main/assets/wireguard
+          git clone --depth 1 https://github.com/WireGuard/wireguard-go.git /tmp/wireguard-go
+          cd /tmp/wireguard-go
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/wireguard-go-arm64" .
+          GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/wireguard-go-armv7" .
+          cd "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/native/wgctl"
+          go get golang.zx2c4.com/wireguard/wgctrl@latest
+          go mod tidy
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/wgctl-breyde-arm64" .
+          GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/wgctl-breyde-armv7" .
+          curl -fsSL https://raw.githubusercontent.com/WireGuard/wireguard-go/master/LICENSE -o "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/WIREGUARD-GO-LICENSE.txt"
+          curl -fsSL https://raw.githubusercontent.com/WireGuard/wgctrl-go/master/LICENSE -o "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/WGCTRL-GO-LICENSE.txt"
+          file "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/"*
+
       - name: Verify isolated Android server project
         working-directory: private-source
         run: |
@@ -39,20 +72,12 @@ jobs:
           test -s breyde-vpn-server/app/build.gradle
           test -s breyde-vpn-server/app/src/main/AndroidManifest.xml
           test -s breyde-vpn-server/app/src/main/java/com/breyde/vpnserver/MainActivity.java
+          test -s breyde-vpn-server/app/src/main/assets/wireguard/wireguard-go-arm64
+          test -s breyde-vpn-server/app/src/main/assets/wireguard/wireguard-go-armv7
+          test -s breyde-vpn-server/app/src/main/assets/wireguard/wgctl-breyde-arm64
+          test -s breyde-vpn-server/app/src/main/assets/wireguard/wgctl-breyde-armv7
           grep -Fq "applicationId 'com.breyde.vpnserver'" breyde-vpn-server/app/build.gradle
-          echo "BREYDE VPN Android server source verified."
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
-      - name: Install Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          echo "Bundled WireGuard binaries and Android project verified."
 
       - uses: gradle/gradle-build-action@v3
         with:
@@ -62,12 +87,14 @@ jobs:
         working-directory: private-source/breyde-vpn-server
         run: gradle --no-daemon :app:assembleDebug --stacktrace
 
-      - name: Verify APK package
+      - name: Verify APK package and embedded engine
         run: |
           set -euo pipefail
           APK="private-source/breyde-vpn-server/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.breyde.vpnserver'"
+          unzip -l "$APK" | grep -F "assets/wireguard/wireguard-go-arm64"
+          unzip -l "$APK" | grep -F "assets/wireguard/wireguard-go-armv7"
           mkdir -p release
           cp "$APK" release/breyde-vpn-server-android-debug.apk
           sha256sum release/breyde-vpn-server-android-debug.apk | tee release/SHA256SUMS.txt
@@ -81,5 +108,3 @@ jobs:
             release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
-
-# Retry after correcting Java shell-command quoting in the server app.
