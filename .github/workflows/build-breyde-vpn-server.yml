@@ -51,7 +51,7 @@ jobs:
         working-directory: private-source
         run: |
           set -euo pipefail
-          mkdir -p breyde-vpn-server/app/src/main/assets/wireguard
+          mkdir -p breyde-vpn-server/app/src/main/assets/wireguard breyde-vpn-server/app/src/main/assets/vpn-bridge
           git clone --depth 1 https://github.com/WireGuard/wireguard-go.git /tmp/wireguard-go
           cd /tmp/wireguard-go
           GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/wireguard-go-arm64" .
@@ -61,6 +61,11 @@ jobs:
           go mod tidy
           GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/wgctl-breyde-arm64" .
           GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/wgctl-breyde-armv7" .
+          cd "$GITHUB_WORKSPACE/private-source/breyde-vpn-bridge"
+          go mod download
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/vpn-bridge/vpn-udp-bridge-arm64" .
+          GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/vpn-bridge/vpn-udp-bridge-armv7" .
+          file "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/vpn-bridge/"*
           cp /tmp/wireguard-go/LICENSE "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/WIREGUARD-GO-LICENSE.txt"
           git clone --depth 1 https://github.com/WireGuard/wgctrl-go.git /tmp/wgctrl-go
           cp /tmp/wgctrl-go/LICENSE.md "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/WGCTRL-GO-LICENSE.txt"
@@ -79,6 +84,8 @@ jobs:
           test -s breyde-vpn-server/app/src/main/assets/wireguard/wireguard-go-armv7
           test -s breyde-vpn-server/app/src/main/assets/wireguard/wgctl-breyde-arm64
           test -s breyde-vpn-server/app/src/main/assets/wireguard/wgctl-breyde-armv7
+          test -s breyde-vpn-server/app/src/main/assets/vpn-bridge/vpn-udp-bridge-arm64
+          test -s breyde-vpn-server/app/src/main/assets/vpn-bridge/vpn-udp-bridge-armv7
           grep -Fq "applicationId 'com.breyde.vpnserver'" breyde-vpn-server/app/build.gradle
           echo "Bundled WireGuard binaries and Android project verified."
 
@@ -98,6 +105,8 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.breyde.vpnserver'"
           unzip -l "$APK" | grep -F "assets/wireguard/wireguard-go-arm64"
           unzip -l "$APK" | grep -F "assets/wireguard/wireguard-go-armv7"
+          unzip -l "$APK" | grep -F "assets/vpn-bridge/vpn-udp-bridge-arm64"
+          unzip -l "$APK" | grep -F "assets/vpn-bridge/vpn-udp-bridge-armv7"
           mkdir -p release
           cp "$APK" release/breyde-vpn-server-android-debug.apk
           sha256sum release/breyde-vpn-server-android-debug.apk | tee release/SHA256SUMS.txt
