@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/build-breyde-vpn-client.yml"
+      - "breyde-vpn-server/app/src/main/java/com/breyde/vpnserver/MainActivity.java"
   workflow_dispatch:
 
 permissions:
