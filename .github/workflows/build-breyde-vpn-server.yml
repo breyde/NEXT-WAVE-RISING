@@ -1,4 +1,4 @@
-name: Build BREYDE VPN Android server (bundled WireGuard)
+name: Build BREYDE VPN Android server (WireGuard + no-router relay)
 
 on:
   push:
@@ -86,6 +86,8 @@ jobs:
           test -s breyde-vpn-server/app/src/main/assets/wireguard/wgctl-breyde-armv7
           test -s breyde-vpn-server/app/src/main/assets/vpn-bridge/vpn-udp-bridge-arm64
           test -s breyde-vpn-server/app/src/main/assets/vpn-bridge/vpn-udp-bridge-armv7
+          grep -Fq "connect WireGuard userspace UAPI" breyde-vpn-server/native/wgctl/main.go
+          grep -Fq '"/vpn-relay"' server.js
           grep -Fq "applicationId 'com.breyde.vpnserver'" breyde-vpn-server/app/build.gradle
           echo "Bundled WireGuard binaries and Android project verified."
 
