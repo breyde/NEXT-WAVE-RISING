@@ -81,3 +81,5 @@ jobs:
             release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
+
+# Retry after correcting Java shell-command quoting in the server app.
