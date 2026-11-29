@@ -48,12 +48,26 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24.x"
+
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
 
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Build bundled UDP-over-WebSocket bridge
+        working-directory: private-source/breyde-vpn-bridge
+        run: |
+          set -euo pipefail
+          mkdir -p ../breyde-vpn-client/app/src/main/assets/vpn-bridge
+          go mod tidy
+          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../breyde-vpn-client/app/src/main/assets/vpn-bridge/vpn-udp-bridge-arm64 .
+          GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../breyde-vpn-client/app/src/main/assets/vpn-bridge/vpn-udp-bridge-armv7 .
+          file ../breyde-vpn-client/app/src/main/assets/vpn-bridge/*
 
       - uses: gradle/gradle-build-action@v3
         with:
@@ -72,7 +86,8 @@ jobs:
           mkdir -p release
           cp "$APK" release/breyde-vpn-client-debug.apk
           sha256sum release/breyde-vpn-client-debug.apk | tee release/SHA256SUMS.txt
-          unzip -Z1 release/breyde-vpn-client-debug.apk | grep -E '^lib/(armeabi-v7a|arm64-v8a)/' || true
+          unzip -Z1 release/breyde-vpn-client-debug.apk | grep -F 'assets/vpn-bridge/vpn-udp-bridge-arm64'
+          unzip -Z1 release/breyde-vpn-client-debug.apk | grep -F 'assets/vpn-bridge/vpn-udp-bridge-armv7'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
