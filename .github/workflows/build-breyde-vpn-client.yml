@@ -1,0 +1,85 @@
+name: Build BREYDE VPN Android client (fallback)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-breyde-vpn-client.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check private source token
+        env:
+          SOURCE_TOKEN: ${{ secrets.TVSCREEN_REPO_TOKEN }}
+        run: |
+          test -n "$SOURCE_TOKEN" || { echo "::error::Falta TVSCREEN_REPO_TOKEN"; exit 1; }
+
+      - name: Checkout private BREYDE VPN source
+        uses: actions/checkout@v4
+        with:
+          repository: breyde/BREYDE-VIDEO-STUDIO
+          ref: main
+          token: ${{ secrets.TVSCREEN_REPO_TOKEN }}
+          path: private-source
+          persist-credentials: false
+
+      - name: Verify isolated VPN client project
+        working-directory: private-source
+        run: |
+          set -euo pipefail
+          test -s breyde-vpn-client/settings.gradle
+          test -s breyde-vpn-client/build.gradle
+          test -s breyde-vpn-client/app/build.gradle
+          test -s breyde-vpn-client/app/src/main/AndroidManifest.xml
+          test -s breyde-vpn-client/app/src/main/java/com/breyde/vpn/MainActivity.java
+          grep -Fq "applicationId 'com.breyde.vpn'" breyde-vpn-client/app/build.gradle
+          grep -Fq "armeabi-v7a" breyde-vpn-client/app/build.gradle
+          echo "BREYDE VPN client source verified."
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.9"
+
+      - name: Compile BREYDE VPN client APK
+        working-directory: private-source/breyde-vpn-client
+        run: gradle --no-daemon :app:assembleDebug --stacktrace
+
+      - name: Verify APK package and architectures
+        run: |
+          set -euo pipefail
+          APK="private-source/breyde-vpn-client/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.breyde.vpn'"
+          mkdir -p release
+          cp "$APK" release/breyde-vpn-client-debug.apk
+          sha256sum release/breyde-vpn-client-debug.apk | tee release/SHA256SUMS.txt
+          unzip -Z1 release/breyde-vpn-client-debug.apk | grep -E '^lib/(armeabi-v7a|arm64-v8a)/' || true
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: breyde-vpn-client-debug
+          path: |
+            release/breyde-vpn-client-debug.apk
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
