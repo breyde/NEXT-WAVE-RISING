@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Check private source token
         env:
-          SOURCE_TOKEN: \${{ secrets.TVSCREEN_REPO_TOKEN }}
+          SOURCE_TOKEN: ${{ secrets.TVSCREEN_REPO_TOKEN }}
         run: |
           test -n "$SOURCE_TOKEN" || { echo "::error::Falta TVSCREEN_REPO_TOKEN"; exit 1; }
 
@@ -26,7 +26,7 @@ jobs:
         with:
           repository: breyde/BREYDE-VIDEO-STUDIO
           ref: main
-          token: \${{ secrets.TVSCREEN_REPO_TOKEN }}
+          token: ${{ secrets.TVSCREEN_REPO_TOKEN }}
           path: private-source
           persist-credentials: false
 
