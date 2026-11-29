@@ -63,7 +63,7 @@ jobs:
           GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/wgctl-breyde-armv7" .
           cp /tmp/wireguard-go/LICENSE "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/WIREGUARD-GO-LICENSE.txt"
           git clone --depth 1 https://github.com/WireGuard/wgctrl-go.git /tmp/wgctrl-go
-          cp /tmp/wgctrl-go/LICENSE "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/WGCTRL-GO-LICENSE.txt"
+          cp /tmp/wgctrl-go/LICENSE.md "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/WGCTRL-GO-LICENSE.txt"
           file "$GITHUB_WORKSPACE/private-source/breyde-vpn-server/app/src/main/assets/wireguard/"*
 
       - name: Verify isolated Android server project
