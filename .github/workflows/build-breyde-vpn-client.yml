@@ -1,4 +1,4 @@
-name: Build BREYDE VPN Android client (fallback)
+name: Build BREYDE VPN Android client (current relay)
 
 on:
   push:
@@ -41,7 +41,8 @@ jobs:
           test -s breyde-vpn-client/app/src/main/java/com/breyde/vpn/MainActivity.java
           grep -Fq "applicationId 'com.breyde.vpn'" breyde-vpn-client/app/build.gradle
           grep -Fq "armeabi-v7a" breyde-vpn-client/app/build.gradle
-          echo "BREYDE VPN client source verified."
+          grep -Fq "sessionDone" breyde-vpn-bridge/main.go
+          echo "BREYDE VPN client and relay bridge source verified."
 
       - uses: actions/setup-java@v4
         with:
