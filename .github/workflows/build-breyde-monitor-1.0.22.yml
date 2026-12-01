@@ -1,0 +1,111 @@
+name: Build and publish BREYDE Monitor 1.0.22 — P2P directo
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-breyde-monitor-1.0.22.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check private repository token
+        env:
+          TVSCREEN_REPO_TOKEN: ${{ secrets.TVSCREEN_REPO_TOKEN }}
+        run: |
+          test -n "$TVSCREEN_REPO_TOKEN" || { echo "::error::Falta TVSCREEN_REPO_TOKEN"; exit 1; }
+
+      - name: Checkout P2P-integrated BREYDE Monitor source
+        uses: actions/checkout@v4
+        with:
+          repository: breyde/BREYDE-VIDEO-STUDIO
+          ref: feature/monitor-1.0.21-stream-mode-selector-20261128
+          token: ${{ secrets.TVSCREEN_REPO_TOKEN }}
+          path: private-source
+          persist-credentials: false
+
+      - name: Verify Monitor P2P source and version
+        working-directory: private-source
+        run: |
+          set -euo pipefail
+          test -s monitor-app/app/src/main/java/com/breyde/monitor/P2pMonitorClient.java
+          grep -Fq 'role=monitor' monitor-app/app/src/main/java/com/breyde/monitor/P2pMonitorClient.java
+          grep -Fq 'MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO' monitor-app/app/src/main/java/com/breyde/monitor/P2pMonitorClient.java
+          grep -Fq "versionCode 23" monitor-app/app/build.gradle
+          grep -Fq "versionName '1.0.22'" monitor-app/app/build.gradle
+
+      - name: Set up Java 17 and Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK 35 platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Restore signing key and Monitor artwork
+        working-directory: private-source
+        run: |
+          set -euo pipefail
+          mkdir -p tvbox-screen/signing
+          base64 --decode tvbox-screen/signing/breyde-tv-release.keystore.b64 > tvbox-screen/signing/breyde-tv-release.keystore
+          test -s tvbox-screen/signing/breyde-tv-release.keystore
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          source=Path("monitor-app/assets/breyde_monitor_icon.webp.b64")
+          target=Path("monitor-app/app/src/main/res/drawable-nodpi/breyde_monitor_icon.webp")
+          data=b"".join(source.read_bytes().split())
+          target.parent.mkdir(parents=True,exist_ok=True)
+          target.write_bytes(base64.b64decode(data+b"="*(-len(data)%4),validate=True))
+          assert target.read_bytes().startswith(b"RIFF") and target.read_bytes()[8:12]==b"WEBP"
+          PY
+
+      - uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: '8.9'
+
+      - name: Compile BREYDE Monitor 1.0.22
+        working-directory: private-source/monitor-app
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Verify package, version, stable signature and ARM 32-bit
+        run: |
+          set -euo pipefail
+          APK="private-source/monitor-app/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          echo "$BADGING" | grep -F "package: name='com.breyde.monitor' versionCode='23' versionName='1.0.22'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          unzip -Z1 "$APK" | grep -q '^lib/armeabi-v7a/' || { echo "::error::Falta compatibilidad ARM de 32 bits"; exit 1; }
+          mkdir -p release
+          cp "$APK" release/breyde-monitor.apk
+          sha256sum release/breyde-monitor.apk
+          stat -c "APK size: %s bytes" release/breyde-monitor.apk
+
+      - name: Publish BREYDE Monitor 1.0.22
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.22
+          name: BREYDE Monitor v1.0.22 — P2P directo
+          body: |
+            BREYDE Monitor 1.0.22, based on the 1.0.21 source line.
+            Native WebRTC receiver for direct video from TV SCREEN 2.9.44.
+            Render relays authenticated signaling only; video is peer-to-peer.
+            VersionCode: 23. Package: com.breyde.monitor.
+            Existing stable signing key retained; ARMv7 (32-bit) verified.
+          files: release/breyde-monitor.apk
+          fail_on_unmatched_files: true
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
