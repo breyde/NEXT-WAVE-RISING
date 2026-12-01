@@ -1,0 +1,123 @@
+name: Build and publish BREYDE TV SCREEN 2.9.44 — direct P2P
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-breyde-tvscreen-2.9.44-p2p.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 32
+    steps:
+      - name: Check private repository token
+        env:
+          TVSCREEN_REPO_TOKEN: ${{ secrets.TVSCREEN_REPO_TOKEN }}
+        run: |
+          test -n "$TVSCREEN_REPO_TOKEN" || { echo "::error::Falta TVSCREEN_REPO_TOKEN"; exit 1; }
+
+      - name: Checkout P2P-integrated TV Screen 2.9.43 source
+        uses: actions/checkout@v4
+        with:
+          repository: breyde/BREYDE-VIDEO-STUDIO
+          ref: feature/p2p-2.9.43-integration
+          token: ${{ secrets.TVSCREEN_REPO_TOKEN }}
+          path: private-source
+          persist-credentials: false
+
+      - name: Verify P2P-integrated TV Screen source and retained features
+        working-directory: private-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          MAIN="tvbox-screen/app/src/main/java/com/breyde/tvscreen/MainActivity.java"
+          SERVICE="tvbox-screen/app/src/main/java/com/breyde/tvscreen/ScreenCaptureService.java"
+          P2P="tvbox-screen/app/src/main/java/com/breyde/tvscreen/RemoteP2pSession.java"
+          UPDATER="tvbox-screen/app/src/main/java/com/breyde/tvscreen/UpdateJobService.java"
+          test -s "$MAIN" && test -s "$SERVICE" && test -s "$P2P" && test -s "$UPDATER"
+          for marker in "VOLVER A LA VERSIÓN ANTERIOR" "REINICIAR TV BOX" "BUSCAR ACTUALIZACIONES" "CONECTAR Y COMPARTIR PANTALLA" "DETECCIÓN MULTIMEDIA"; do
+            grep -Fq "$marker" "$MAIN"
+          done
+          grep -Fq '"p2p-signal".equals(type)' "$SERVICE"
+          grep -Fq 'p2pActive' "$SERVICE"
+          grep -Fq 'io.github.webrtc-sdk:android:144.7559.12' tvbox-screen/app/build.gradle
+          echo "P2P Android source and existing TV Screen features verified."
+      - name: Set up Java 17 and Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK platform
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Restore stable signing key and launcher icon
+        working-directory: private-source
+        run: |
+          mkdir -p tvbox-screen/signing
+          base64 --decode tvbox-screen/signing/breyde-tv-release.keystore.b64 > tvbox-screen/signing/breyde-tv-release.keystore
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          source=Path("tvbox-screen/branding/breyde-remote-icon.png.b64")
+          target=Path("tvbox-screen/app/src/main/res/mipmap-nodpi/ic_launcher.png")
+          data=b"".join(source.read_bytes().split())
+          target.parent.mkdir(parents=True,exist_ok=True)
+          target.write_bytes(base64.b64decode(data+b"="*(-len(data)%4),validate=True))
+          assert target.read_bytes().startswith(bytes.fromhex("89504e470d0a1a0a"))
+          PY
+
+      - name: Set P2P version 2.9.44 code 64
+        working-directory: private-source/tvbox-screen
+        run: sed -i "s/versionCode 60/versionCode 64/; s/versionName '2.9.40'/versionName '2.9.44'/" app/build.gradle
+
+      - uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: '8.9'
+
+      - name: Compile BREYDE TV SCREEN 2.9.44 P2P APK
+        working-directory: private-source/tvbox-screen
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Verify package, version, signature and 32-bit compatibility
+        run: |
+          set -euo pipefail
+          APK="private-source/tvbox-screen/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          echo "$BADGING" | grep -F "package: name='com.breyde.tvscreen' versionCode='64' versionName='2.9.44'"
+          "$APKSIGNER" verify --verbose "$APK"
+          mkdir -p release
+          cp "$APK" release/breyde-tv-screen.apk
+          unzip -Z1 "$APK" | grep -q '^lib/armeabi-v7a/' || { echo "::error::Falta compatibilidad ARM de 32 bits"; exit 1; }
+          sha256sum release/breyde-tv-screen.apk
+          stat -c "APK size: %s bytes" release/breyde-tv-screen.apk
+
+      - name: Publish P2P 2.9.44 release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.9.44
+          name: BREYDE TV SCREEN v2.9.44 — P2P directo
+          body: |
+            P2P release based on the verified TV Screen 2.9.43 source line.
+            Direct WebRTC video between the selected TV Box and the Remote browser; Render relays signaling only.
+            VersionCode: 64 (in-place update from 2.9.43).
+            Package: com.breyde.tvscreen.
+            Signed with the existing stable release key.
+            32-bit compatibility checked.
+          files: release/breyde-tv-screen.apk
+          fail_on_unmatched_files: true
+          overwrite_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
