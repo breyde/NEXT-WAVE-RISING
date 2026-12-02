@@ -1,0 +1,129 @@
+name: Build and publish BREYDE Monitor 1.0.44 · video transport modes
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-breyde-monitor-1.0.44.yml"
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "BREYDE-VIDEO-STUDIO branch or commit"
+        required: true
+        default: "main"
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    env:
+      SOURCE_REF: ${{ inputs.source_ref || 'main' }}
+    steps:
+      - name: Validate private source token
+        env:
+          SOURCE_TOKEN: ${{ secrets.TVSCREEN_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$SOURCE_TOKEN" || { echo "::error::Falta TVSCREEN_REPO_TOKEN"; exit 1; }
+      - name: Checkout private BREYDE source
+        uses: actions/checkout@v4
+        with:
+          repository: breyde/BREYDE-VIDEO-STUDIO
+          ref: ${{ env.SOURCE_REF }}
+          token: ${{ secrets.TVSCREEN_REPO_TOKEN }}
+          path: private-source
+          persist-credentials: false
+      - name: Restore shared BREYDE SCREEN signing key
+        working-directory: private-source
+        run: |
+          set -euo pipefail
+          mkdir -p tvbox-screen/signing
+          base64 --decode tvbox-screen/signing/breyde-tv-release.keystore.b64 > tvbox-screen/signing/breyde-tv-release.keystore
+          test -s tvbox-screen/signing/breyde-tv-release.keystore
+          chmod 600 tvbox-screen/signing/breyde-tv-release.keystore
+      - name: Restore Monitor launcher artwork
+        working-directory: private-source
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64
+          from pathlib import Path
+          source=Path("monitor-app/assets/breyde_monitor_icon.webp.b64")
+          target=Path("monitor-app/app/src/main/res/drawable-nodpi/breyde_monitor_icon.webp")
+          data=b"".join(source.read_bytes().split())
+          target.parent.mkdir(parents=True,exist_ok=True)
+          target.write_bytes(base64.b64decode(data+b"="*(-len(data)%4),validate=True))
+          assert target.read_bytes().startswith(b"RIFF") and target.read_bytes()[8:12]==b"WEBP"
+          PY
+      - name: Verify Monitor source and version
+        working-directory: private-source
+        run: |
+          set -euo pipefail
+          test -s monitor-app/settings.gradle
+          test -s monitor-app/app/src/main/java/com/breyde/monitor/MainActivity.java
+          test -s monitor-app/app/src/main/java/com/breyde/monitor/P2pWebViewReceiver.java
+          grep -q "applicationId 'com.breyde.monitor'" monitor-app/app/build.gradle
+          grep -q "versionCode 45" monitor-app/app/build.gradle
+          grep -q "versionName '1.0.44'" monitor-app/app/build.gradle
+          grep -Fq '/api/video-transport' monitor-app/app/src/main/java/com/breyde/monitor/MainActivity.java
+          grep -Fq 'direct-classic' monitor-app/app/src/main/java/com/breyde/monitor/P2pWebViewReceiver.java
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK 35
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Install Android SDK platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: "8.9"
+      - name: Build signed Monitor APK
+        working-directory: private-source/monitor-app
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:assembleRelease --stacktrace --info 2>&1 | tee "$GITHUB_WORKSPACE/monitor-build.log"
+      - name: Verify APK identity, signature and 32-bit ARM support
+        run: |
+          set -euo pipefail
+          APK="private-source/monitor-app/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.breyde.monitor' versionCode='45' versionName='1.0.44'"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee signing-certificate.txt
+          unzip -Z1 "$APK" | grep -q '^lib/armeabi-v7a/' || { echo "::error::Falta compatibilidad ARM de 32 bits"; exit 1; }
+          mkdir -p release
+          cp "$APK" release/breyde-monitor-1.0.44.apk
+          sha256sum release/breyde-monitor-1.0.44.apk | tee release/SHA256SUMS.txt
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: breyde-monitor-1.0.44
+          path: |
+            release/breyde-monitor-1.0.44.apk
+            release/SHA256SUMS.txt
+            monitor-build.log
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish signed Monitor release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: breyde-monitor-v1.0.44
+          name: BREYDE MONITOR v1.0.44 · vídeo P2P / directo / emergencia
+          body: |
+            BREYDE MONITOR 1.0.44 · versionCode 45.
+            Selectores de transporte de vídeo por TV Box:
+            - P2P directo (predeterminado).
+            - JPEG directo por WebRTC DataChannel.
+            - Retransmisión de emergencia por Render, solo si se selecciona.
+            Los comandos, teclado, ratón y control remoto mantienen su canal actual.
+            Paquete com.breyde.monitor, firma estable compartida y ABI ARMv7 32-bit verificado.
+          files: |
+            release/breyde-monitor-1.0.44.apk
+            release/SHA256SUMS.txt
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
