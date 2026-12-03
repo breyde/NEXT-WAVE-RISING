@@ -237,6 +237,12 @@ async function makeVerifiedBackupIfNeeded(backupRef) {
     console.log("Permisos de Firebase comprobados. Documento temporal eliminado. Semana " + weekKey + ".");
     return;
   }
+  const rotationSettingsSnap = await db.collection("settings").doc("activeEdition").get();
+  const rotationSettings = rotationSettingsSnap.exists ? rotationSettingsSnap.data() : {};
+  if (rotationSettings.automaticRotationEnabled !== true) {
+    console.log("Rotación automática desactivada en Admin > Ajustes. No se cierra la votación ni se rotan listas.");
+    return;
+  }
   const stateRef = db.collection("settings").doc("automationState");
   const backupRef = db.collection("backups").doc("auto_system_" + weekKey.replace(/[^a-zA-Z0-9]/g, "_"));
   const stateSnap = await stateRef.get();
