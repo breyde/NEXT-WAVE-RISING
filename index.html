@@ -615,6 +615,36 @@
               </div>
             </div>
           </div>
+
+          <section class="glass rounded-2xl p-5 space-y-4 border border-cyan-500/30">
+            <div>
+              <h3 class="font-bold text-cyan-300 text-sm uppercase">✉️ Enviar mensaje a participantes</h3>
+              <p class="text-[11px] text-zinc-400 mt-1">Selecciona los correos registrados en Países. Al pulsar preparar envío se abrirá la aplicación de correo configurada en tu dispositivo con los destinatarios en copia oculta (CCO), el asunto y el mensaje listos. Tendrás que confirmar el envío desde esa aplicación.</p>
+            </div>
+            <form id="adminBulkEmailForm" onsubmit="sendAdminBulkEmail(event)" class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-[11px] text-zinc-300 font-semibold">Destinatarios</label>
+                <div class="flex gap-3">
+                  <button type="button" onclick="selectAdminEmailRecipients(true)" class="text-[10px] text-cyan-300">Marcar todos</button>
+                  <button type="button" onclick="selectAdminEmailRecipients(false)" class="text-[10px] text-zinc-400">Ninguno</button>
+                </div>
+              </div>
+              <div id="adminBulkEmailRecipients" class="max-h-56 overflow-y-auto rounded-xl bg-zinc-950 border border-zinc-700 p-3 space-y-2 text-xs">
+                <p class="text-zinc-400">Cargando correos de Países...</p>
+              </div>
+              <p id="adminBulkEmailCount" class="text-[10px] text-zinc-500">0 destinatarios seleccionados</p>
+              <div class="space-y-1">
+                <label for="adminBulkEmailSubject" class="block text-[11px] text-zinc-300 font-semibold">Asunto</label>
+                <input id="adminBulkEmailSubject" type="text" maxlength="180" required placeholder="Asunto del mensaje" class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs text-white">
+              </div>
+              <div class="space-y-1">
+                <label for="adminBulkEmailBody" class="block text-[11px] text-zinc-300 font-semibold">Cuerpo</label>
+                <textarea id="adminBulkEmailBody" rows="6" maxlength="10000" required placeholder="Escribe aquí tu mensaje..." class="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs text-white"></textarea>
+              </div>
+              <button type="submit" class="w-full py-2.5 bg-cyan-500 hover:bg-cyan-400 text-zinc-950 font-bold rounded-xl text-xs shadow transition">✉️ Preparar correo</button>
+              <p id="adminBulkEmailStatus" class="text-[10px] text-zinc-400" aria-live="polite"></p>
+            </form>
+          </section>
           <div class="glass rounded-2xl p-5 space-y-3 mb-8">
             <div class="flex justify-between items-center border-b border-white/10 pb-3">
               <h3 class="font-bold text-emerald-400 text-sm uppercase">✉️ Mensajes de Contacto Recibidos</h3>
@@ -786,6 +816,20 @@
             </p>
           </div>
         </div>
+
+
+          <section class="glass rounded-2xl p-5 space-y-3 border border-amber-500/30">
+            <div>
+              <h3 class="font-bold text-amber-300 text-sm uppercase">⏱️ Rotación automática</h3>
+              <p class="text-[11px] text-zinc-400 mt-1">Desmarcada por defecto. Si está desactivada, GitHub Actions no cerrará votaciones ni rotará listas automáticamente. Los botones manuales seguirán funcionando.</p>
+            </div>
+            <label class="flex items-center gap-3 bg-zinc-900/80 p-3.5 rounded-xl border border-white/10 cursor-pointer">
+              <input type="checkbox" id="adminAutomaticRotationEnabled" class="w-5 h-5 accent-emerald-500">
+              <span class="text-xs font-bold text-white">Permitir rotaciones automáticas (ON/OFF)</span>
+            </label>
+            <button type="button" onclick="saveAutomaticRotationSetting()" class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold rounded-xl text-xs shadow transition">💾 Guardar rotación automática</button>
+            <p id="automaticRotationStatus" class="text-[10px] text-zinc-400">Estado: desactivada hasta que la actives y guardes.</p>
+          </section>
 
         <!-- SINCRONIZACIÓN SPOTIFY -->
         <div id="adminViewSpotify" class="hidden space-y-4">
@@ -3108,7 +3152,7 @@
     function switchAdminTab(tab){
       const tabs=getAdminTabsConfig(),item=tabs.find(t=>t.id===tab&&t.visible!==false);if(!item)tab=tabs.find(t=>t.visible!==false&&!t.custom)?.id||"principal";
       tabs.forEach(t=>{const btn=$("adminTab"+t.id);if(btn)btn.classList.toggle("admin-tab-active",t.id===tab);const view=$("adminView"+t.id.charAt(0).toUpperCase()+t.id.slice(1));if(view)view.classList.toggle("hidden",t.id!==tab);const cv=$("adminCustomView"+t.id);if(cv)cv.classList.toggle("hidden",t.id!==tab);});
-      if(tab==="principal"){loadHeaderMediaEditor();loadGraphicBannerEditor();}else if(tab==="paises")loadAdminCountries();else if(tab==="mensajes"){loadAdminMessages();renderNoticeEditorTabOptions();renderAllTabNotices();}else if(tab==="galeria"){updateGithubTokenStatus();loadGithubGallery();}else if(tab==="diseno"){renderAdminTabsManager();loadButtonCustomForm();}else if(tab==="ajustes"){updateDefaultTabSelectUI();updateFeaturedAdminUI();}else if(tab==="spotify")loadSpotifySyncSettings();else if(tab==="backups")renderBackupsPanel();
+      if(tab==="principal"){loadHeaderMediaEditor();loadGraphicBannerEditor();}else if(tab==="paises")loadAdminCountries();else if(tab==="galeria"){updateGithubTokenStatus();loadGithubGallery();}else if(tab==="diseno"){renderAdminTabsManager();loadButtonCustomForm();}else if(tab==="ajustes"){updateDefaultTabSelectUI();updateFeaturedAdminUI();loadAutomaticRotationSetting();}else if(tab==="mensajes"){loadAdminMessages();renderNoticeEditorTabOptions();renderAllTabNotices();loadAdminBulkEmailRecipients();}else if(tab==="spotify")loadSpotifySyncSettings();else if(tab==="backups")renderBackupsPanel();
     }
 
     window.quickOpenConfig = () => {
@@ -3484,6 +3528,61 @@
     };
 
     // ==================== MENSAJES Y CHAT ADMIN ====================
+
+    let adminBulkEmailAddresses = [];
+    async function loadAdminBulkEmailRecipients() {
+      const host = $("adminBulkEmailRecipients");
+      if (!host) return;
+      host.innerHTML = '<p class="text-zinc-400">Cargando correos de Países...</p>';
+      try {
+        const snap = await db.collection("artist_countries").get();
+        const unique = new Map();
+        snap.forEach(doc => {
+          const d = doc.data() || {};
+          const email = String(d.email || "").trim().toLowerCase();
+          if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) unique.set(email, { email, artist: String(d.artist || "Artista"), country: String(d.country || "") });
+        });
+        adminBulkEmailAddresses = [...unique.values()].sort((a,b) => a.email.localeCompare(b.email));
+        host.innerHTML = adminBulkEmailAddresses.length
+          ? adminBulkEmailAddresses.map((v,i) => '<label class="flex items-center gap-2 py-1.5 border-b border-white/5 last:border-0"><input type="checkbox" class="admin-bulk-email-check accent-cyan-500" value="' + escapeHtml(v.email) + '" onchange="updateAdminBulkEmailCount()"><span class="min-w-0"><span class="block text-zinc-100 break-all">' + escapeHtml(v.email) + '</span><span class="block text-[10px] text-zinc-500">' + escapeHtml(v.artist) + (v.country ? ' · ' + escapeHtml(v.country) : '') + '</span></span></label>').join('')
+          : '<p class="text-zinc-400">No hay correos registrados en Países.</p>';
+        updateAdminBulkEmailCount();
+      } catch (e) {
+        host.innerHTML = '<p class="text-rose-300">No se pudieron cargar los correos. Comprueba los permisos de lectura.</p>';
+      }
+    }
+    window.selectAdminEmailRecipients = checked => {
+      document.querySelectorAll(".admin-bulk-email-check").forEach(el => { el.checked = !!checked; });
+      updateAdminBulkEmailCount();
+    };
+    window.updateAdminBulkEmailCount = () => {
+      const count = document.querySelectorAll(".admin-bulk-email-check:checked").length;
+      const label = $("adminBulkEmailCount");
+      if (label) label.textContent = count + (count === 1 ? " destinatario seleccionado" : " destinatarios seleccionados");
+    };
+    window.sendAdminBulkEmail = event => {
+      event.preventDefault();
+      const selected = [...document.querySelectorAll(".admin-bulk-email-check:checked")].map(el => el.value).filter(Boolean);
+      const subject = $("adminBulkEmailSubject").value.trim();
+      const body = $("adminBulkEmailBody").value.trim();
+      const status = $("adminBulkEmailStatus");
+      if (!selected.length) { status.textContent = "Selecciona al menos un destinatario."; return; }
+      if (!subject || !body) { status.textContent = "Completa el asunto y el cuerpo del mensaje."; return; }
+      // GitHub Pages + Firebase actuales no incluyen un servidor SMTP ni proveedor de correo.
+      // Se usa el cliente de correo del dispositivo y BCC para no revelar las direcciones entre participantes.
+      const params = new URLSearchParams();
+      params.set("bcc", selected.join(","));
+      params.set("subject", subject);
+      params.set("body", body);
+      const mailto = "mailto:?" + params.toString();
+      if (mailto.length > 1800) {
+        status.textContent = "Hay demasiados destinatarios para un único enlace de correo. Selecciona menos direcciones y repite el envío.";
+        return;
+      }
+      status.textContent = "Abriendo tu aplicación de correo. Revisa el borrador y pulsa Enviar allí.";
+      window.location.href = mailto;
+    };
+
     async function loadAdminMessages() {
       const container = $("adminMessagesList"), badge = $("msgCountBadge"), total = $("totalMsgCount");
       try {
@@ -3500,6 +3599,34 @@
         }).join('');
       } catch (e) { container.innerHTML = '<p class="text-rose-400 text-center py-4">Error cargando mensajes.</p>'; }
     }
+
+
+    async function loadAutomaticRotationSetting() {
+      const checkbox = $("adminAutomaticRotationEnabled");
+      if (!checkbox) return;
+      try {
+        const snap = await db.collection("settings").doc("activeEdition").get();
+        const enabled = snap.exists && snap.data().automaticRotationEnabled === true;
+        checkbox.checked = enabled;
+        if ($("automaticRotationStatus")) $("automaticRotationStatus").textContent = enabled ? "Estado: rotación automática ACTIVADA." : "Estado: rotación automática DESACTIVADA.";
+      } catch (e) {
+        checkbox.checked = false;
+        if ($("automaticRotationStatus")) $("automaticRotationStatus").textContent = "No se pudo leer el ajuste. Por seguridad, la automatización permanece desactivada.";
+      }
+    }
+    window.saveAutomaticRotationSetting = async () => {
+      const checkbox = $("adminAutomaticRotationEnabled");
+      const status = $("automaticRotationStatus");
+      if (!checkbox) return;
+      try {
+        await db.collection("settings").doc("activeEdition").set({ automaticRotationEnabled: checkbox.checked }, { merge: true });
+        if (status) status.textContent = checkbox.checked ? "Guardado: rotación automática ACTIVADA." : "Guardado: rotación automática DESACTIVADA. Los botones manuales siguen disponibles.";
+        alert(checkbox.checked ? "Rotación automática activada." : "Rotación automática desactivada. Las rotaciones manuales siguen funcionando.");
+      } catch (e) {
+        if (status) status.textContent = "Error al guardar. Comprueba los permisos de administrador.";
+        alert("No se pudo guardar el ajuste de rotación automática.");
+      }
+    };
 
     window.deleteContactMsg = async id => { if (confirm("¿Eliminar este mensaje?")) { await db.collection("contact_messages").doc(id).delete(); loadAdminMessages(); } };
     window.deleteSubmissionTrack = async id => { if (confirm("¿Eliminar esta canción de la cola semanal?")) { const b=db.batch(); b.delete(db.collection("submissions").doc(id)); b.delete(db.collection("weekly_public").doc(id)); await b.commit(); loadAllLists(); } };
@@ -3794,6 +3921,8 @@
       $("adminEditionInput").value = config.edition;
       $("adminPlaylistInput").value = config.playlistUrl;
       $("adminTrackInput").value = config.trackUrl || "";
+      if ($("adminAutomaticRotationEnabled")) $("adminAutomaticRotationEnabled").checked = config.automaticRotationEnabled === true;
+      if ($("automaticRotationStatus")) $("automaticRotationStatus").textContent = config.automaticRotationEnabled === true ? "Estado: rotación automática ACTIVADA." : "Estado: rotación automática DESACTIVADA.";
       if ($("visitorPrestigeBonusInput")) $("visitorPrestigeBonusInput").value = Number(config.visitorPrestigeBonus ?? 1000);
       renderVisitorPrestigeCount();
       applyHeaderMediaConfig();
