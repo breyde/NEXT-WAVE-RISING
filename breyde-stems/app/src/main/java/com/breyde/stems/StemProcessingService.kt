@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.*
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 
 class StemProcessingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -32,15 +33,16 @@ class StemProcessingService : Service() {
             if (uri == null || uri.toString().isBlank()) return START_NOT_STICKY
             val sources = if (restored) prefs.getString("sources", "").orEmpty().split(",").filter { it.isNotBlank() }.toSet()
                           else intent?.getStringArrayListExtra(EXTRA_SOURCES)?.toSet().orEmpty()
+            val autoMode = if (restored) prefs.getBoolean("auto_mode", false) else intent?.getBooleanExtra(EXTRA_AUTO, false) ?: false
             if (sources.isEmpty()) return START_NOT_STICKY
-            if (!restored) prefs.edit().putString("uri", uri.toString()).putString("sources", sources.joinToString(",")).apply()
+            if (!restored) prefs.edit().putString("uri", uri.toString()).putString("sources", sources.joinToString(",")).putBoolean("auto_mode", autoMode).apply()
             running = true
             prefs.edit().putBoolean("busy", true).putBoolean("cancel", false).putInt("progress", 0).putInt("load_progress", 0)
                 .putString("song", if (restored) prefs.getString("song", "WAV") ?: "WAV" else intent?.getStringExtra(EXTRA_NAME) ?: "WAV")
                 .putString("stage", "Iniciando…").putString("status", "Procesando en segundo plano")
                 .putString("outputs", "").apply()
             startForegroundNow()
-            scope.launch { runJob(uri, sources) }
+            scope.launch { runJob(uri, sources, autoMode) }
         }
         return START_STICKY
     }
@@ -74,7 +76,7 @@ class StemProcessingService : Service() {
         getSystemService(NotificationManager::class.java).notify(ID, notification(stage, p))
     }
 
-    private suspend fun runJob(uri: Uri, sources: Set<String>) {
+    private suspend fun runJob(uri: Uri, sources: Set<String>, autoMode: Boolean) {
         try {
             val source = File(cacheDir, "source_input.wav")
             val total = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
@@ -113,14 +115,25 @@ class StemProcessingService : Service() {
                 progress(label, .40f + f * .60f); !cancelled()
             }
             checkCancel()
-            val stems = NativeEngine.SOURCES.filter { it in sources }.map { File(dir, "$it.wav") }.filter { it.exists() && it.length() > 44 }
-            check(stems.size == sources.size) { "Faltan pistas generadas" }
+            val generated = NativeEngine.SOURCES.filter { it in sources }.map { File(dir, "$it.wav") }.filter { it.exists() && it.length() > 44 }
+            check(generated.isNotEmpty()) { "El motor no ha generado pistas" }
+            val stems = if (autoMode) {
+                val levels = generated.associateWith { estimateWavRms(it) }
+                val strongest = levels.values.maxOrNull() ?: 0.0
+                val threshold = maxOf(0.0005, strongest * 0.015)
+                generated.filter { (levels[it] ?: 0.0) >= threshold }.ifEmpty {
+                    listOf(levels.maxByOrNull { it.value }!!.key)
+                }
+            } else {
+                check(generated.size == sources.size) { "Faltan pistas generadas" }
+                generated
+            }
             val guide = File(dir, "original.wav")
             source.copyTo(guide, overwrite = true)
             val resultFiles = listOf(guide) + stems
             prefs.edit().putString("outputs", resultFiles.joinToString("\n") { it.absolutePath })
                 .putBoolean("busy", false).putInt("progress", 100).putString("stage", "Completado")
-                .putString("status", "Separación completada").apply()
+                .putString("status", if (autoMode) "Análisis terminado · ${stems.size} fuentes detectadas" else "Separación completada").apply()
             getSystemService(NotificationManager::class.java).notify(ID, notification("Separación completada", 100))
         } catch (e: Exception) {
             prefs.edit().putBoolean("busy", false).putString("status", if (cancelled()) "Proceso cancelado" else "Error: " + (e.message ?: "desconocido"))
@@ -135,6 +148,31 @@ class StemProcessingService : Service() {
         }
     }
 
+
+    private fun estimateWavRms(file: File): Double {
+        return try {
+            RandomAccessFile(file, "r").use { raf ->
+                if (raf.length() <= 44L) return 0.0
+                raf.seek(44L)
+                val bytes = ByteArray(8192)
+                var sum = 0.0
+                var count = 0L
+                while (true) {
+                    val n = raf.read(bytes)
+                    if (n <= 1) break
+                    var i = 0
+                    while (i + 1 < n) {
+                        val sample = ((bytes[i].toInt() and 0xff) or (bytes[i + 1].toInt() shl 8)).toShort().toDouble() / 32768.0
+                        sum += sample * sample
+                        count++
+                        i += 2
+                    }
+                }
+                if (count == 0L) 0.0 else kotlin.math.sqrt(sum / count)
+            }
+        } catch (_: Exception) { 0.0 }
+    }
+
     private fun cancelled() = prefs.getBoolean("cancel", false)
     private fun checkCancel() { if (cancelled()) throw CancellationException("Cancelado") }
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
@@ -145,6 +183,7 @@ class StemProcessingService : Service() {
         const val EXTRA_URI = "uri"
         const val EXTRA_SOURCES = "sources"
         const val EXTRA_NAME = "name"
+        const val EXTRA_AUTO = "auto_mode"
         const val PREFS = "stem_job_state"
         private const val CHANNEL = "breyde_stems_processing"
         private const val ID = 7301
