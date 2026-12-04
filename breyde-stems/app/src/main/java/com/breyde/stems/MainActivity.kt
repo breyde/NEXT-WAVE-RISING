@@ -41,7 +41,7 @@ private val Panel = Color(0xFF171B24)
 private val Panel2 = Color(0xFF202633)
 private val Amber = Color(0xFFFFA33B)
 private val Soft = Color(0xFFB7C0D0)
-private val StemNames = mapOf(
+internal val StemNames = mapOf(
     "drums" to "Batería", "bass" to "Bajo", "other" to "Otros",
     "vocals" to "Voz", "guitar" to "Guitarra", "piano" to "Piano"
 )
