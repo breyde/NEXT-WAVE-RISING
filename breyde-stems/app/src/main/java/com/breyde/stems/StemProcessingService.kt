@@ -115,7 +115,10 @@ class StemProcessingService : Service() {
             checkCancel()
             val stems = NativeEngine.SOURCES.filter { it in sources }.map { File(dir, "$it.wav") }.filter { it.exists() && it.length() > 44 }
             check(stems.size == sources.size) { "Faltan pistas generadas" }
-            prefs.edit().putString("outputs", stems.joinToString("\n") { it.absolutePath })
+            val guide = File(dir, "original.wav")
+            source.copyTo(guide, overwrite = true)
+            val resultFiles = listOf(guide) + stems
+            prefs.edit().putString("outputs", resultFiles.joinToString("\n") { it.absolutePath })
                 .putBoolean("busy", false).putInt("progress", 100).putString("stage", "Completado")
                 .putString("status", "Separación completada").apply()
             getSystemService(NotificationManager::class.java).notify(ID, notification("Separación completada", 100))
