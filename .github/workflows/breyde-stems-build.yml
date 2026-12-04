@@ -71,14 +71,36 @@ jobs:
             third_party/demucs-android/android/kotlin/NativeEngine.kt \
             > app/src/main/java/com/breyde/stems/NativeEngine.kt
 
-      - name: Build APK
+      - name: Configure persistent release signing
+        if: ${{ secrets.BREYDE_STEMS_KEYSTORE_BASE64 != '' }}
+        env:
+          BREYDE_STEMS_KEYSTORE_BASE64: ${{ secrets.BREYDE_STEMS_KEYSTORE_BASE64 }}
+          BREYDE_STEMS_STORE_PASSWORD: ${{ secrets.BREYDE_STEMS_STORE_PASSWORD }}
+          BREYDE_STEMS_KEY_ALIAS: ${{ secrets.BREYDE_STEMS_KEY_ALIAS }}
+          BREYDE_STEMS_KEY_PASSWORD: ${{ secrets.BREYDE_STEMS_KEY_PASSWORD }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/breyde-signing"
+          echo "$BREYDE_STEMS_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/breyde-signing/breyde-stems-release.jks"
+          echo "BREYDE_STEMS_KEYSTORE_PATH=$RUNNER_TEMP/breyde-signing/breyde-stems-release.jks" >> "$GITHUB_ENV"
+          echo "BREYDE_STEMS_STORE_PASSWORD=$BREYDE_STEMS_STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "BREYDE_STEMS_KEY_ALIAS=$BREYDE_STEMS_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "BREYDE_STEMS_KEY_PASSWORD=$BREYDE_STEMS_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build debug APK
         working-directory: breyde-stems
         run: gradle --no-daemon assembleDebug
 
-      - name: Upload APK
+      - name: Build signed release APK
+        if: ${{ secrets.BREYDE_STEMS_KEYSTORE_BASE64 != '' }}
+        working-directory: breyde-stems
+        run: gradle --no-daemon assembleRelease
+
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: BREYDE-STEMS-debug-apk
-          path: breyde-stems/app/build/outputs/apk/debug/*.apk
+          name: BREYDE-STEMS-0.2.0-APKs
+          path: |
+            breyde-stems/app/build/outputs/apk/debug/*.apk
+            breyde-stems/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
