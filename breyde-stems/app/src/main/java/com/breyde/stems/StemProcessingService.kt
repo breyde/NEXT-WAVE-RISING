@@ -33,7 +33,7 @@ class StemProcessingService : Service() {
             if (sources.isEmpty()) return START_NOT_STICKY
             if (!restored) prefs.edit().putString("uri", uri.toString()).putString("sources", sources.joinToString(",")).apply()
             running = true
-            prefs.edit().putBoolean("busy", true).putBoolean("cancel", false).putInt("progress", 0)
+            prefs.edit().putBoolean("busy", true).putBoolean("cancel", false).putInt("progress", 0).putInt("load_progress", 0)
                 .putString("song", if (restored) prefs.getString("song", "WAV") ?: "WAV" else intent?.getStringExtra(EXTRA_NAME) ?: "WAV")
                 .putString("stage", "Iniciando…").putString("status", "Procesando en segundo plano")
                 .putString("outputs", "").apply()
@@ -78,7 +78,11 @@ class StemProcessingService : Service() {
                         checkCancel()
                         val n = input.read(b); if (n < 0) break
                         output.write(b, 0, n); count += n
-                        if (total > 0) progress("Cargando WAV", count.toFloat() / total * .10f)
+                        if (total > 0) {
+                            val loadPct = (count.toFloat() / total * 100f).toInt().coerceIn(0, 100)
+                            prefs.edit().putInt("load_progress", loadPct).apply()
+                            progress("Cargando WAV", count.toFloat() / total * .10f)
+                        }
                     }
                 }
             } ?: error("No se pudo leer el WAV")
