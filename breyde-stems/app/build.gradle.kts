@@ -14,6 +14,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        ndkVersion = "27.2.12479018"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
             cmake {
