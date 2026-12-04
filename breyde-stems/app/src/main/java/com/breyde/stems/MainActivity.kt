@@ -56,6 +56,7 @@ class MainActivity : ComponentActivity() {
     private var status by mutableStateOf("Elige un archivo WAV para empezar")
     private var busy by mutableStateOf(false)
     private var progress by mutableFloatStateOf(0f)
+    private var loadProgress by mutableIntStateOf(0)
     private var stage by mutableStateOf("")
     private var outputs by mutableStateOf<List<File>>(emptyList())
     private var engineInfo by mutableStateOf("El procesamiento se realiza en este dispositivo")
@@ -105,6 +106,12 @@ class MainActivity : ComponentActivity() {
             while (isActive) {
                 busy = state.getBoolean("busy", false)
                 progress = state.getInt("progress", 0) / 100f
+                loadProgress = state.getInt("load_progress", 0)
+                if (busy) {
+                    selectedWav = state.getString("song", selectedWav)
+                    val savedUri = state.getString("uri", null)
+                    if (savedUri != null && selectedFile == null) selectedFile = Uri.parse(savedUri)
+                }
                 stage = state.getString("stage", "") ?: ""
                 status = state.getString("status", status) ?: status
                 val paths = state.getString("outputs", "") ?: ""
@@ -222,6 +229,10 @@ class MainActivity : ComponentActivity() {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(stage.ifBlank { "Preparando motor…" }, Modifier.weight(1f), color = Soft, style = MaterialTheme.typography.bodySmall)
                                         Text("${(progress * 100).toInt()}%", color = Amber, fontWeight = FontWeight.Bold)
+                                    }
+                                    if (stage.contains("Cargando WAV", ignoreCase = true)) {
+                                        Text("Carga del archivo: $loadProgress%", color = Amber, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                                        LinearProgressIndicator(progress = { loadProgress / 100f }, modifier = Modifier.fillMaxWidth(), color = Amber, trackColor = Panel2)
                                     }
                                     OutlinedButton(onClick = { showCancelConfirm = true }, modifier = Modifier.fillMaxWidth()) { Text("Cancelar proceso") }
                                     if (showCancelConfirm) AlertDialog(
