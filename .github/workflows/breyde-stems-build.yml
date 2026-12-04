@@ -98,7 +98,7 @@ jobs:
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: BREYDE-STEMS-0.2.0-APKs
+          name: BREYDE-STEMS-0.3.0-APKs
           path: |
             breyde-stems/app/build/outputs/apk/debug/*.apk
             breyde-stems/app/build/outputs/apk/release/*.apk
