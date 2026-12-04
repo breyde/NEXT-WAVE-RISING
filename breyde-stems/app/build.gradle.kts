@@ -12,8 +12,8 @@ android {
         applicationId = "com.breyde.stems"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         ndkVersion = "27.2.12479018"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
