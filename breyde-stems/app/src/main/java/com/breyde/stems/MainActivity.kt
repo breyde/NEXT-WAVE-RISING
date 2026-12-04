@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
                             ) { Text("B", color = Ink, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineMedium) }
                             Column(Modifier.weight(1f)) {
                                 Text("BREYDE STEMS", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                                Text("SEPARADOR DE AUDIO · 0.3.0", style = MaterialTheme.typography.labelSmall, color = Soft)
+                                Text("SEPARADOR DE AUDIO · 0.4.0", style = MaterialTheme.typography.labelSmall, color = Soft)
                             }
                             Surface(color = Color(0xFF183B31), shape = RoundedCornerShape(30.dp)) {
                                 Text("LOCAL", Modifier.padding(horizontal = 11.dp, vertical = 6.dp), color = Color(0xFF82E0B2), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -256,7 +256,7 @@ class MainActivity : ComponentActivity() {
                                     Spacer(Modifier.width(10.dp))
                                     Text("RESULTADOS", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                                     Spacer(Modifier.weight(1f))
-                                    Text("${outputs.size} pistas", color = Soft, style = MaterialTheme.typography.labelSmall)
+                                    Text("${outputs.count { it.nameWithoutExtension != "original" }} stems + guía", color = Soft, style = MaterialTheme.typography.labelSmall)
                                 }
                                 if (outputs.isEmpty()) {
                                     Text("Cuando termine la separación, tus pistas aparecerán aquí.", color = Soft, style = MaterialTheme.typography.bodySmall)
@@ -269,12 +269,13 @@ class MainActivity : ComponentActivity() {
                                             Text("♫", color = Amber, style = MaterialTheme.typography.titleLarge)
                                             Spacer(Modifier.width(10.dp))
                                             Column(Modifier.weight(1f)) {
-                                                Text(StemNames[file.nameWithoutExtension] ?: file.nameWithoutExtension, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                Text(if (file.nameWithoutExtension == "original") "Original · Guía" else (StemNames[file.nameWithoutExtension] ?: file.nameWithoutExtension), color = Color.White, fontWeight = FontWeight.SemiBold)
                                                 Text("${formatBytes(file.length())} · WAV", color = Soft, style = MaterialTheme.typography.labelSmall)
                                             }
                                             Text("✓", color = Color(0xFF82E0B2), fontWeight = FontWeight.Bold)
                                         }
                                     }
+                                    StemMixer(outputs)
                                     Button(
                                         onClick = { zipCreator.launch("BREYDE-STEMS-${System.currentTimeMillis()}.zip") },
                                         enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp),
