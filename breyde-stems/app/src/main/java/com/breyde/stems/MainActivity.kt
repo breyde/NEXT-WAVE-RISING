@@ -1,6 +1,5 @@
 package com.breyde.stems
 
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -8,18 +7,20 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -30,21 +31,38 @@ import java.nio.ByteOrder
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
+private val Ink = Color(0xFF0B0D12)
+private val Panel = Color(0xFF171B24)
+private val Panel2 = Color(0xFF202633)
+private val Amber = Color(0xFFFFA33B)
+private val Soft = Color(0xFFB7C0D0)
+private val StemNames = mapOf(
+    "drums" to "Batería", "bass" to "Bajo", "other" to "Otros",
+    "vocals" to "Voz", "guitar" to "Guitarra", "piano" to "Piano"
+)
+private val StemIcons = mapOf(
+    "drums" to "🥁", "bass" to "🎸", "other" to "🎼",
+    "vocals" to "🎙️", "guitar" to "🎸", "piano" to "🎹"
+)
+
 class MainActivity : ComponentActivity() {
     private var selectedWav by mutableStateOf<String?>(null)
-    private var status by mutableStateOf("Selecciona un WAV para separar sus instrumentos")
+    private var selectedFile by mutableStateOf<Uri?>(null)
+    private var status by mutableStateOf("Elige un archivo WAV para empezar")
     private var busy by mutableStateOf(false)
     private var progress by mutableFloatStateOf(0f)
+    private var stage by mutableStateOf("")
     private var outputs by mutableStateOf<List<File>>(emptyList())
-    private var engineInfo by mutableStateOf("Motor sin cargar")
-    private var selectedFile by mutableStateOf<Uri?>(null)
+    private var engineInfo by mutableStateOf("El procesamiento se realiza en este dispositivo")
+    private var selectedSources by mutableStateOf(NativeEngine.SOURCES.toSet())
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             selectedFile = uri
             selectedWav = queryName(uri)
             outputs = emptyList()
-            status = "Archivo WAV seleccionado"
+            status = "Archivo preparado. Elige las pistas y pulsa Separar."
+            progress = 0f
         }
     }
 
@@ -52,7 +70,7 @@ class MainActivity : ComponentActivity() {
         if (uri != null) {
             lifecycleScope.launch {
                 busy = true
-                status = "Creando ZIP con las pistas…"
+                status = "Preparando el paquete ZIP…"
                 try {
                     withContext(Dispatchers.IO) {
                         contentResolver.openOutputStream(uri)?.use { stream ->
@@ -65,7 +83,7 @@ class MainActivity : ComponentActivity() {
                             }
                         } ?: error("No se pudo crear el archivo ZIP")
                     }
-                    status = "Exportación terminada"
+                    status = "Exportación terminada correctamente"
                 } catch (e: Exception) {
                     status = "Error al exportar: ${e.message ?: "desconocido"}"
                 } finally { busy = false }
@@ -77,44 +95,170 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
-                primary = Color(0xFFFF9D32),
-                background = Color(0xFF101114),
-                surface = Color(0xFF1B1D22)
+                primary = Amber, onPrimary = Color(0xFF241303),
+                background = Ink, surface = Panel, onSurface = Color.White,
+                surfaceVariant = Panel2, onSurfaceVariant = Soft
             )) {
-                Surface(Modifier.fillMaxSize(), color = Color(0xFF101114)) {
-                    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("BREYDE STEMS", style = MaterialTheme.typography.headlineMedium, color = Color(0xFFFF9D32))
-                        Text("Separación local Demucs · 6 pistas WAV", color = Color.LightGray)
-                        Button(onClick = { picker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/vnd.wave", "application/octet-stream")) }) {
-                            Text("Seleccionar archivo WAV")
-                        }
-                        Text(selectedWav ?: "Ningún archivo seleccionado", color = Color.White)
-                        Button(
-                            onClick = { separateAudio() },
-                            enabled = !busy && selectedFile != null,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Separar instrumentos y voz") }
-                        if (busy) LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                        Text(status, color = Color(0xFFE0E0E0))
-                        Text(engineInfo, color = Color(0xFFAAAAAA), style = MaterialTheme.typography.bodySmall)
-                        HorizontalDivider(color = Color.DarkGray)
-                        Text("Pistas generadas", color = Color.White, style = MaterialTheme.typography.titleLarge)
-                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            items(outputs) { file ->
-                                Text("♫  ${file.name}", color = Color(0xFFFFC078),
-                                    modifier = Modifier.fillMaxWidth().background(Color(0xFF202329)).padding(12.dp))
+                Surface(Modifier.fillMaxSize(), color = Ink) {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 22.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(
+                                Modifier.size(48.dp).background(Amber, RoundedCornerShape(15.dp)),
+                                contentAlignment = Alignment.Center
+                            ) { Text("B", color = Ink, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineMedium) }
+                            Column(Modifier.weight(1f)) {
+                                Text("BREYDE STEMS", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                Text("SEPARADOR DE AUDIO · 0.2.0", style = MaterialTheme.typography.labelSmall, color = Soft)
+                            }
+                            Surface(color = Color(0xFF183B31), shape = RoundedCornerShape(30.dp)) {
+                                Text("LOCAL", Modifier.padding(horizontal = 11.dp, vertical = 6.dp), color = Color(0xFF82E0B2), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                             }
                         }
-                        Button(
-                            onClick = { zipCreator.launch("BREYDE-STEMS.zip") },
-                            enabled = !busy && outputs.isNotEmpty(),
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Exportar las 6 pistas en ZIP") }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Separa tu música", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text("Extrae voz e instrumentos directamente en tu TCL. El audio no se sube a internet.", color = Soft, style = MaterialTheme.typography.bodyMedium)
+                        }
+
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("01", color = Amber, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text("ARCHIVO DE AUDIO", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                }
+                                Surface(color = Panel2, shape = RoundedCornerShape(14.dp)) {
+                                    Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("♫", color = Amber, style = MaterialTheme.typography.headlineMedium)
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(selectedWav ?: "Ningún archivo seleccionado", color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                            Text(if (selectedFile == null) "Formato WAV · PCM o Float" else "Listo para procesar", color = Soft, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = { picker.launch(arrayOf("audio/wav", "audio/x-wav", "audio/vnd.wave", "application/octet-stream")) },
+                                    enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(13.dp)
+                                ) { Text(if (selectedFile == null) "Seleccionar archivo WAV" else "Cambiar archivo") }
+                            }
+                        }
+
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("02", color = Amber, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text("ELIGE QUÉ SEPARAR", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                    Spacer(Modifier.weight(1f))
+                                    TextButton(onClick = { selectedSources = NativeEngine.SOURCES.toSet() }, enabled = !busy) {
+                                        Text("Todas", color = Amber)
+                                    }
+                                }
+                                Text("Puedes seleccionar solo las pistas que necesitas.", color = Soft, style = MaterialTheme.typography.bodySmall)
+                                NativeEngine.SOURCES.chunked(2).forEach { pair ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                        pair.forEach { source ->
+                                            val checked = source in selectedSources
+                                            Surface(
+                                                modifier = Modifier.weight(1f),
+                                                onClick = { if (!busy) selectedSources = if (checked) selectedSources - source else selectedSources + source },
+                                                color = if (checked) Color(0xFF3A2A19) else Panel2,
+                                                shape = RoundedCornerShape(12.dp),
+                                                border = androidx.compose.foundation.BorderStroke(1.dp, if (checked) Amber.copy(alpha = 0.7f) else Color.Transparent)
+                                            ) {
+                                                Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Checkbox(checked, onCheckedChange = { value ->
+                                                        selectedSources = if (value) selectedSources + source else selectedSources - source
+                                                    }, enabled = !busy, colors = CheckboxDefaults.colors(checkedColor = Amber, checkmarkColor = Ink))
+                                                    Spacer(Modifier.width(3.dp))
+                                                    Column {
+                                                        Text(StemIcons[source] ?: "♫", style = MaterialTheme.typography.titleMedium)
+                                                        Text(StemNames[source] ?: source, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                                Button(
+                                    onClick = { separateAudio() },
+                                    enabled = !busy && selectedFile != null && selectedSources.isNotEmpty(),
+                                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text(if (busy) "Procesando audio…" else "Separar pistas", fontWeight = FontWeight.Bold)
+                                }
+                                if (busy) {
+                                    LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Amber, trackColor = Panel2)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(stage.ifBlank { "Preparando motor…" }, Modifier.weight(1f), color = Soft, style = MaterialTheme.typography.bodySmall)
+                                        Text("${(progress * 100).toInt()}%", color = Amber, fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(onClick = { NativeEngine.cancel(); status = "Cancelando proceso…" }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Cancelar proceso")
+                                    }
+                                }
+                            }
+                        }
+
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("03", color = Amber, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text("RESULTADOS", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                    Spacer(Modifier.weight(1f))
+                                    Text("${outputs.size} pistas", color = Soft, style = MaterialTheme.typography.labelSmall)
+                                }
+                                if (outputs.isEmpty()) {
+                                    Text("Cuando termine la separación, tus pistas aparecerán aquí.", color = Soft, style = MaterialTheme.typography.bodySmall)
+                                } else {
+                                    outputs.forEach { file ->
+                                        Row(
+                                            Modifier.fillMaxWidth().background(Panel2, RoundedCornerShape(11.dp)).padding(11.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("♫", color = Amber, style = MaterialTheme.typography.titleLarge)
+                                            Spacer(Modifier.width(10.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(StemNames[file.nameWithoutExtension] ?: file.nameWithoutExtension, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                                Text("${formatBytes(file.length())} · WAV", color = Soft, style = MaterialTheme.typography.labelSmall)
+                                            }
+                                            Text("✓", color = Color(0xFF82E0B2), fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { zipCreator.launch("BREYDE-STEMS-${System.currentTimeMillis()}.zip") },
+                                        enabled = !busy, modifier = Modifier.fillMaxWidth().height(50.dp),
+                                        shape = RoundedCornerShape(14.dp)
+                                    ) { Text("Exportar pistas en ZIP", fontWeight = FontWeight.Bold) }
+                                }
+                            }
+                        }
+
+                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121923)), shape = RoundedCornerShape(15.dp)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("ESTADO", color = Amber, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                Text(status, color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                Text(engineInfo, color = Soft, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        Text("Motor Demucs HTDemucs 6-stems · Procesamiento local", Modifier.fillMaxWidth(), color = Color(0xFF687386), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
         }
     }
+
+    private fun formatBytes(bytes: Long): String =
+        if (bytes >= 1024L * 1024L) String.format("%.1f MB", bytes / (1024.0 * 1024.0))
+        else String.format("%.0f KB", bytes / 1024.0)
 
     private fun queryName(uri: Uri): String {
         return contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
@@ -123,10 +267,13 @@ class MainActivity : ComponentActivity() {
 
     private fun separateAudio() {
         val uri = selectedFile ?: return
+        val sources = selectedSources.toSet()
+        if (sources.isEmpty()) { status = "Selecciona al menos una pista"; return }
         busy = true
         progress = 0f
+        stage = "Leyendo archivo WAV…"
         outputs = emptyList()
-        status = "Preparando audio…"
+        status = "Preparando la separación"
         lifecycleScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
@@ -143,34 +290,36 @@ class MainActivity : ComponentActivity() {
                             model.outputStream().use { output -> input.copyTo(output) }
                         }
                     }
+                    withContext(Dispatchers.Main) { stage = "Cargando modelo Demucs…" }
                     NativeEngine.loadModel(model.absolutePath)
                     val prepared = File(cacheDir, "prepared_audio.f32")
                     NativeEngine.prepareInput(raw.absolutePath, wavInfo.sampleRate, wavInfo.channels, prepared.absolutePath) { fraction, _ ->
-                        runOnUiThread { progress = fraction * 0.15f; status = "Adaptando audio al modelo…" }
+                        runOnUiThread { progress = fraction * 0.12f; stage = "Preparando audio…" }
                         true
                     }
                     val outDir = File(filesDir, "stems_${System.currentTimeMillis()}").apply { mkdirs() }
                     NativeEngine.separate(
                         prepared.absolutePath, outDir.absolutePath,
-                        threads = 1, computeThreads = 0, gpu = true
-                    ) { fraction, stage ->
+                        selected = sources, threads = 1, computeThreads = 0, gpu = true
+                    ) { fraction, label ->
                         runOnUiThread {
-                            progress = 0.15f + fraction * 0.85f
-                            status = "Separando: $stage (${(fraction * 100).toInt()}%)"
+                            progress = 0.12f + fraction * 0.88f
+                            stage = label
                         }
                         true
                     }
-                    val stems = NativeEngine.SOURCES.map { File(outDir, "$it.wav") }.filter { it.exists() && it.length() > 44 }
-                    check(stems.size == 6) { "El motor no generó las seis pistas esperadas" }
+                    val stems = NativeEngine.SOURCES.filter { it in sources }.map { File(outDir, "$it.wav") }
+                        .filter { it.exists() && it.length() > 44 }
+                    check(stems.size == sources.size) { "El motor no generó todas las pistas seleccionadas" }
                     stems
                 }
                 outputs = result
                 progress = 1f
-                status = "Separación completada: 6 pistas WAV listas para exportar"
+                status = "Separación completada. Ya puedes exportar tus pistas."
                 engineInfo = withContext(Dispatchers.IO) { NativeEngine.computeInfo(gpu = true) }
             } catch (e: Exception) {
-                status = "No se pudo separar: ${e.message ?: e.javaClass.simpleName}"
-            } finally { busy = false }
+                status = "No se pudo completar: ${e.message ?: e.javaClass.simpleName}"
+            } finally { busy = false; stage = "" }
         }
     }
 }
@@ -219,11 +368,12 @@ private object WavPcm {
             val bytesPerSample = bits / 8
             require(blockAlign >= channels * bytesPerSample) { "Cabecera WAV dañada" }
             val frames = dataSize / blockAlign
+            require(frames <= Int.MAX_VALUE.toLong()) { "El WAV es demasiado largo para procesarlo en esta versión" }
             raf.seek(dataOffset)
             BufferedOutputStream(FileOutputStream(output), 1 shl 16).use { out ->
                 val frame = ByteArray(blockAlign)
                 val floatBytes = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN)
-                repeat(frames.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) {
+                repeat(frames.toInt()) {
                     raf.readFully(frame)
                     for (ch in 0 until channels) {
                         val p = ch * bytesPerSample
