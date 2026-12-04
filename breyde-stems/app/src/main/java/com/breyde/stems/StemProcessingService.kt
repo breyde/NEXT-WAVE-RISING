@@ -24,13 +24,17 @@ class StemProcessingService : Service() {
             NativeEngine.cancel()
             return START_NOT_STICKY
         }
-        if (intent?.action == ACTION_START && !running) {
-            val uri = intent.getParcelableExtra<Uri>(EXTRA_URI) ?: return START_NOT_STICKY
-            val sources = intent.getStringArrayListExtra(EXTRA_SOURCES)?.toSet().orEmpty()
+        if ((intent?.action == ACTION_START || intent == null) && !running) {
+            val restored = intent == null
+            val uri = if (restored) Uri.parse(prefs.getString("uri", "") ?: "") else intent?.getParcelableExtra<Uri>(EXTRA_URI)
+            if (uri == null || uri.toString().isBlank()) return START_NOT_STICKY
+            val sources = if (restored) prefs.getString("sources", "").orEmpty().split(",").filter { it.isNotBlank() }.toSet()
+                          else intent?.getStringArrayListExtra(EXTRA_SOURCES)?.toSet().orEmpty()
             if (sources.isEmpty()) return START_NOT_STICKY
+            if (!restored) prefs.edit().putString("uri", uri.toString()).putString("sources", sources.joinToString(",")).apply()
             running = true
             prefs.edit().putBoolean("busy", true).putBoolean("cancel", false).putInt("progress", 0)
-                .putString("song", intent.getStringExtra(EXTRA_NAME) ?: "WAV")
+                .putString("song", if (restored) prefs.getString("song", "WAV") ?: "WAV" else intent?.getStringExtra(EXTRA_NAME) ?: "WAV")
                 .putString("stage", "Iniciando…").putString("status", "Procesando en segundo plano")
                 .putString("outputs", "").apply()
             startForegroundNow()
