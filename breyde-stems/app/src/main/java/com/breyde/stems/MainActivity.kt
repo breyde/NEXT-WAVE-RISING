@@ -99,6 +99,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            val state = getSharedPreferences(StemProcessingService.PREFS, MODE_PRIVATE)
+            while (isActive) {
+                busy = state.getBoolean("busy", false)
+                progress = state.getInt("progress", 0) / 100f
+                stage = state.getString("stage", "") ?: ""
+                status = state.getString("status", status) ?: status
+                val paths = state.getString("outputs", "") ?: ""
+                val saved = paths.split(10.toChar()).filter { it.isNotBlank() }.map { File(it) }.filter { it.exists() }
+                if (saved.isNotEmpty()) outputs = saved
+                delay(500)
+            }
+        }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Amber, onPrimary = Color(0xFF241303),
@@ -297,10 +310,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private object WavPcm {
+internal object WavPcm {
     data class Info(val sampleRate: Int, val channels: Int)
 
-    fun decodeToFloat32(input: File, output: File): Info {
+    fun decodeToFloat32(input: File, output: File, onProgress: (Float) -> Unit = {}): Info {
         RandomAccessFile(input, "r").use { raf ->
             require(readFourCC(raf) == "RIFF") { "El archivo no es WAV/RIFF" }
             raf.readIntLE()
@@ -346,8 +359,11 @@ private object WavPcm {
             BufferedOutputStream(FileOutputStream(output), 1 shl 16).use { out ->
                 val frame = ByteArray(blockAlign)
                 val floatBytes = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN)
+                var frameIndex = 0
                 repeat(frames.toInt()) {
                     raf.readFully(frame)
+                    frameIndex++
+                    if (frameIndex % 16384 == 0) onProgress(frameIndex.toFloat() / frames.toFloat())
                     for (ch in 0 until channels) {
                         val p = ch * bytesPerSample
                         val value = when {
@@ -367,6 +383,7 @@ private object WavPcm {
                     }
                 }
             }
+            onProgress(1f)
             return Info(sampleRate, channels)
         }
     }
