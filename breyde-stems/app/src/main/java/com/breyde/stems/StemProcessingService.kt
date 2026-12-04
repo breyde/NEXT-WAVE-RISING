@@ -1,0 +1,131 @@
+package com.breyde.stems
+
+import android.app.*
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.*
+import java.io.File
+import java.io.FileOutputStream
+
+class StemProcessingService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    private var running = false
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CANCEL) {
+            prefs.edit().putBoolean("cancel", true).putString("status", "Cancelando…").apply()
+            NativeEngine.cancel()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_START && !running) {
+            val uri = intent.getParcelableExtra<Uri>(EXTRA_URI) ?: return START_NOT_STICKY
+            val sources = intent.getStringArrayListExtra(EXTRA_SOURCES)?.toSet().orEmpty()
+            if (sources.isEmpty()) return START_NOT_STICKY
+            running = true
+            prefs.edit().putBoolean("busy", true).putBoolean("cancel", false).putInt("progress", 0)
+                .putString("song", intent.getStringExtra(EXTRA_NAME) ?: "WAV")
+                .putString("stage", "Iniciando…").putString("status", "Procesando en segundo plano")
+                .putString("outputs", "").apply()
+            startForegroundNow()
+            scope.launch { runJob(uri, sources) }
+        }
+        return START_STICKY
+    }
+
+    private fun startForegroundNow() {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, "BREYDE STEMS", NotificationManager.IMPORTANCE_LOW))
+        val n = notification("Preparando…", 0)
+        if (Build.VERSION.SDK_INT >= 29) {
+            val type = if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            startForeground(ID, n, type)
+        } else startForeground(ID, n)
+    }
+
+    private fun notification(stage: String, p: Int) = NotificationCompat.Builder(this, CHANNEL)
+        .setSmallIcon(android.R.drawable.stat_sys_headset)
+        .setContentTitle("BREYDE STEMS · " + (prefs.getString("song", "Audio") ?: "Audio"))
+        .setContentText(stage + " · " + p + "%").setProgress(100, p.coerceIn(0,100), false)
+        .setOngoing(true).setOnlyAlertOnce(true)
+        .setContentIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)).build()
+
+    private fun progress(stage: String, f: Float) {
+        val p = (f.coerceIn(0f,1f) * 100).toInt()
+        prefs.edit().putString("stage", stage).putInt("progress", p).apply()
+        getSystemService(NotificationManager::class.java).notify(ID, notification(stage, p))
+    }
+
+    private suspend fun runJob(uri: Uri, sources: Set<String>) {
+        try {
+            val source = File(cacheDir, "source_input.wav")
+            val total = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(source).use { output ->
+                    val b = ByteArray(256 * 1024); var count = 0L
+                    while (true) {
+                        checkCancel()
+                        val n = input.read(b); if (n < 0) break
+                        output.write(b, 0, n); count += n
+                        if (total > 0) progress("Cargando WAV", count.toFloat() / total * .10f)
+                    }
+                }
+            } ?: error("No se pudo leer el WAV")
+            progress("WAV cargado · convirtiendo", .10f)
+            val raw = File(cacheDir, "decoded_audio.f32")
+            val info = WavPcm.decodeToFloat32(source, raw) { f -> progress("Convirtiendo WAV", .10f + f * .12f) }
+            checkCancel()
+            val model = File(filesDir, "5c90dfd2.safetensors")
+            if (!model.exists() || model.length() < 50_000_000L) {
+                assets.open("5c90dfd2.safetensors").use { input -> FileOutputStream(model).use { input.copyTo(it) } }
+            }
+            progress("Cargando modelo Demucs", .24f)
+            NativeEngine.loadModel(model.absolutePath)
+            val prepared = File(cacheDir, "prepared_audio.f32")
+            NativeEngine.prepareInput(raw.absolutePath, info.sampleRate, info.channels, prepared.absolutePath) { f, _ ->
+                progress("Preparando audio", .24f + f * .16f); !cancelled()
+            }
+            checkCancel()
+            val dir = File(filesDir, "stems_" + System.currentTimeMillis()).apply { mkdirs() }
+            NativeEngine.separate(prepared.absolutePath, dir.absolutePath, selected=sources, threads=1, computeThreads=0, gpu=true) { f, label ->
+                progress(label, .40f + f * .60f); !cancelled()
+            }
+            checkCancel()
+            val stems = NativeEngine.SOURCES.filter { it in sources }.map { File(dir, "$it.wav") }.filter { it.exists() && it.length() > 44 }
+            check(stems.size == sources.size) { "Faltan pistas generadas" }
+            prefs.edit().putString("outputs", stems.joinToString("\n") { it.absolutePath })
+                .putBoolean("busy", false).putInt("progress", 100).putString("stage", "Completado")
+                .putString("status", "Separación completada").apply()
+            getSystemService(NotificationManager::class.java).notify(ID, notification("Separación completada", 100))
+        } catch (e: Exception) {
+            prefs.edit().putBoolean("busy", false).putString("status", if (cancelled()) "Proceso cancelado" else "Error: " + (e.message ?: "desconocido"))
+                .putString("stage", "Finalizado").apply()
+        } finally {
+            running = false
+            stopForeground(STOP_FOREGROUND_DETACH)
+            stopSelf()
+        }
+    }
+
+    private fun cancelled() = prefs.getBoolean("cancel", false)
+    private fun checkCancel() { if (cancelled()) throw CancellationException("Cancelado") }
+    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+
+    companion object {
+        const val ACTION_START = "com.breyde.stems.START"
+        const val ACTION_CANCEL = "com.breyde.stems.CANCEL"
+        const val EXTRA_URI = "uri"
+        const val EXTRA_SOURCES = "sources"
+        const val EXTRA_NAME = "name"
+        const val PREFS = "stem_job_state"
+        private const val CHANNEL = "breyde_stems_processing"
+        private const val ID = 7301
+    }
+}
