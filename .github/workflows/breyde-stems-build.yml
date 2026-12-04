@@ -1,0 +1,72 @@
+name: BREYDE STEMS APK
+
+on:
+  push:
+    branches: [breyde-stems-build]
+    paths:
+      - "breyde-stems/**"
+      - ".github/workflows/breyde-stems-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Next Wave Rising (isolated STEMS branch)
+        uses: actions/checkout@v4
+        with:
+          ref: breyde-stems-build
+
+      - name: Checkout Demucs Android engine
+        uses: actions/checkout@v4
+        with:
+          repository: jPaauwe/demucs-android
+          ref: main
+          path: breyde-stems/third_party/demucs-android
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Download and verify Demucs v4.1.0 weights
+        working-directory: breyde-stems
+        run: |
+          mkdir -p app/src/main/assets
+          curl -L --fail --retry 3 \
+            "https://huggingface.co/adefossez/HTDemucs-6s/resolve/3c5ee475be622df764938de97e4281a7b07ffa58/5c90dfd2.safetensors" \
+            -o app/src/main/assets/5c90dfd2.safetensors
+          echo "d2a1745f0744721f6b8ca5bf469b67c651ea5ed1b52998cab033b2158609d411  app/src/main/assets/5c90dfd2.safetensors" | sha256sum -c -
+
+      - name: Copy JNI Kotlin bridge
+        working-directory: breyde-stems
+        run: |
+          mkdir -p app/src/main/java/com/breyde/stems
+          sed 's/^package io.github.jpaauwe.demucsengine/package com.breyde.stems/' \
+            third_party/demucs-android/android/kotlin/NativeEngine.kt \
+            > app/src/main/java/com/breyde/stems/NativeEngine.kt
+
+      - name: Build APK
+        working-directory: breyde-stems
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: BREYDE-STEMS-debug-apk
+          path: breyde-stems/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
