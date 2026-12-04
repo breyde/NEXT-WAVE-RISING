@@ -12,8 +12,8 @@ android {
         applicationId = "com.breyde.stems"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         ndkVersion = "27.2.12479018"
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
@@ -27,6 +27,15 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("BREYDE_STEMS_KEYSTORE_PATH") ?: "missing-release-key.jks")
+            storePassword = System.getenv("BREYDE_STEMS_STORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("BREYDE_STEMS_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("BREYDE_STEMS_KEY_PASSWORD") ?: ""
+        }
+    }
+
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
@@ -37,7 +46,10 @@ android {
     buildFeatures { compose = true }
     buildTypes {
         debug { isMinifyEnabled = false }
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
