@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     private var outputs by mutableStateOf<List<File>>(emptyList())
     private var engineInfo by mutableStateOf("El procesamiento se realiza en este dispositivo")
     private var selectedSources by mutableStateOf(NativeEngine.SOURCES.toSet())
+    private var autoMode by mutableStateOf(true)
     private var showCancelConfirm by mutableStateOf(false)
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -189,7 +190,15 @@ class MainActivity : ComponentActivity() {
                                         Text("Todas", color = Amber)
                                     }
                                 }
-                                Text("Puedes seleccionar solo las pistas que necesitas.", color = Soft, style = MaterialTheme.typography.bodySmall)
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("AUTO · Detectar pistas presentes", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        Text("Analiza la mezcla y conserva solo las fuentes detectadas por el modelo", color = Soft, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Switch(checked = autoMode, onCheckedChange = { autoMode = it }, enabled = !busy)
+                                }
+                                if (!autoMode) {
+                                Text("Modo manual · selecciona las fuentes que quieres separar.", color = Soft, style = MaterialTheme.typography.bodySmall)
                                 NativeEngine.SOURCES.chunked(2).forEach { pair ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                         pair.forEach { source ->
@@ -216,13 +225,14 @@ class MainActivity : ComponentActivity() {
                                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                                     }
                                 }
+                                }
                                 Button(
                                     onClick = { separateAudio() },
                                     enabled = !busy && selectedFile != null && selectedSources.isNotEmpty(),
                                     modifier = Modifier.fillMaxWidth().height(52.dp),
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
-                                    Text(if (busy) "Procesando audio…" else "Separar pistas", fontWeight = FontWeight.Bold)
+                                    Text(if (busy) "Procesando audio…" else if (autoMode) "Analizar y separar automáticamente" else "Separar pistas", fontWeight = FontWeight.Bold)
                                 }
                                 if (busy) {
                                     LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(), color = Amber, trackColor = Panel2)
@@ -310,7 +320,7 @@ class MainActivity : ComponentActivity() {
 
     private fun separateAudio() {
         val uri = selectedFile ?: return
-        val sources = selectedSources.toSet()
+        val sources = if (autoMode) NativeEngine.SOURCES.toSet() else selectedSources.toSet()
         if (sources.isEmpty()) { status = "Selecciona al menos una pista"; return }
         outputs = emptyList(); progress = 0f; stage = "Iniciando…"
         status = "Preparando separación en segundo plano"
@@ -318,6 +328,7 @@ class MainActivity : ComponentActivity() {
             .setAction(StemProcessingService.ACTION_START)
             .putExtra(StemProcessingService.EXTRA_URI, uri)
             .putStringArrayListExtra(StemProcessingService.EXTRA_SOURCES, ArrayList(sources))
+            .putExtra(StemProcessingService.EXTRA_AUTO, autoMode)
             .putExtra(StemProcessingService.EXTRA_NAME, selectedWav ?: "audio.wav")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
