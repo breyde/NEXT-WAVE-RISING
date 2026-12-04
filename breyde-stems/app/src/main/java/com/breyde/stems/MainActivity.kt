@@ -2,6 +2,11 @@ package com.breyde.stems
 
 import android.net.Uri
 import android.os.Bundle
+import android.content.Intent
+import android.os.PowerManager
+import android.provider.Settings
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -55,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private var outputs by mutableStateOf<List<File>>(emptyList())
     private var engineInfo by mutableStateOf("El procesamiento se realiza en este dispositivo")
     private var selectedSources by mutableStateOf(NativeEngine.SOURCES.toSet())
+    private var showCancelConfirm by mutableStateOf(false)
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -111,7 +117,7 @@ class MainActivity : ComponentActivity() {
                             ) { Text("B", color = Ink, fontWeight = FontWeight.Black, style = MaterialTheme.typography.headlineMedium) }
                             Column(Modifier.weight(1f)) {
                                 Text("BREYDE STEMS", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                                Text("SEPARADOR DE AUDIO · 0.2.0", style = MaterialTheme.typography.labelSmall, color = Soft)
+                                Text("SEPARADOR DE AUDIO · 0.3.0", style = MaterialTheme.typography.labelSmall, color = Soft)
                             }
                             Surface(color = Color(0xFF183B31), shape = RoundedCornerShape(30.dp)) {
                                 Text("LOCAL", Modifier.padding(horizontal = 11.dp, vertical = 6.dp), color = Color(0xFF82E0B2), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
@@ -269,57 +275,24 @@ class MainActivity : ComponentActivity() {
         val uri = selectedFile ?: return
         val sources = selectedSources.toSet()
         if (sources.isEmpty()) { status = "Selecciona al menos una pista"; return }
-        busy = true
-        progress = 0f
-        stage = "Leyendo archivo WAV…"
-        outputs = emptyList()
-        status = "Preparando la separación"
-        lifecycleScope.launch {
-            try {
-                val result = withContext(Dispatchers.IO) {
-                    val source = File(cacheDir, "source_input.wav")
-                    contentResolver.openInputStream(uri)?.use { input ->
-                        source.outputStream().use { output -> input.copyTo(output) }
-                    } ?: error("No se pudo leer el WAV")
+        outputs = emptyList(); progress = 0f; stage = "Iniciando…"
+        status = "Preparando separación en segundo plano"
+        val intent = Intent(this, StemProcessingService::class.java)
+            .setAction(StemProcessingService.ACTION_START)
+            .putExtra(StemProcessingService.EXTRA_URI, uri)
+            .putStringArrayListExtra(StemProcessingService.EXTRA_SOURCES, ArrayList(sources))
+            .putExtra(StemProcessingService.EXTRA_NAME, selectedWav ?: "audio.wav")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+    }
 
-                    val raw = File(cacheDir, "decoded_audio.f32")
-                    val wavInfo = WavPcm.decodeToFloat32(source, raw)
-                    val model = File(filesDir, "5c90dfd2.safetensors")
-                    if (!model.exists() || model.length() < 50_000_000L) {
-                        assets.open("5c90dfd2.safetensors").use { input ->
-                            model.outputStream().use { output -> input.copyTo(output) }
-                        }
-                    }
-                    withContext(Dispatchers.Main) { stage = "Cargando modelo Demucs…" }
-                    NativeEngine.loadModel(model.absolutePath)
-                    val prepared = File(cacheDir, "prepared_audio.f32")
-                    NativeEngine.prepareInput(raw.absolutePath, wavInfo.sampleRate, wavInfo.channels, prepared.absolutePath) { fraction, _ ->
-                        runOnUiThread { progress = fraction * 0.12f; stage = "Preparando audio…" }
-                        true
-                    }
-                    val outDir = File(filesDir, "stems_${System.currentTimeMillis()}").apply { mkdirs() }
-                    NativeEngine.separate(
-                        prepared.absolutePath, outDir.absolutePath,
-                        selected = sources, threads = 1, computeThreads = 0, gpu = true
-                    ) { fraction, label ->
-                        runOnUiThread {
-                            progress = 0.12f + fraction * 0.88f
-                            stage = label
-                        }
-                        true
-                    }
-                    val stems = NativeEngine.SOURCES.filter { it in sources }.map { File(outDir, "$it.wav") }
-                        .filter { it.exists() && it.length() > 44 }
-                    check(stems.size == sources.size) { "El motor no generó todas las pistas seleccionadas" }
-                    stems
-                }
-                outputs = result
-                progress = 1f
-                status = "Separación completada. Ya puedes exportar tus pistas."
-                engineInfo = withContext(Dispatchers.IO) { NativeEngine.computeInfo(gpu = true) }
-            } catch (e: Exception) {
-                status = "No se pudo completar: ${e.message ?: e.javaClass.simpleName}"
-            } finally { busy = false; stage = "" }
+    private fun requestBatteryExemption() {
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            val pm = getSystemService(POWER_SERVICE) as PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName"))) }
+                catch (_: Exception) { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            } else status = "BREYDE STEMS ya está excluida de la optimización de batería"
         }
     }
 }
