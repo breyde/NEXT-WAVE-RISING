@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
 
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             selectedFile = uri
             selectedWav = queryName(uri)
             outputs = emptyList()
@@ -164,6 +165,9 @@ class MainActivity : ComponentActivity() {
                                     enabled = !busy, modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(13.dp)
                                 ) { Text(if (selectedFile == null) "Seleccionar archivo WAV" else "Cambiar archivo") }
+                                OutlinedButton(onClick = { requestBatteryExemption() }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Permitir trabajo sin optimización de batería")
+                                }
                             }
                         }
 
@@ -219,9 +223,17 @@ class MainActivity : ComponentActivity() {
                                         Text(stage.ifBlank { "Preparando motor…" }, Modifier.weight(1f), color = Soft, style = MaterialTheme.typography.bodySmall)
                                         Text("${(progress * 100).toInt()}%", color = Amber, fontWeight = FontWeight.Bold)
                                     }
-                                    OutlinedButton(onClick = { NativeEngine.cancel(); status = "Cancelando proceso…" }, modifier = Modifier.fillMaxWidth()) {
-                                        Text("Cancelar proceso")
-                                    }
+                                    OutlinedButton(onClick = { showCancelConfirm = true }, modifier = Modifier.fillMaxWidth()) { Text("Cancelar proceso") }
+                                    if (showCancelConfirm) AlertDialog(
+                                        onDismissRequest = { showCancelConfirm = false },
+                                        title = { Text("¿Cancelar separación?") },
+                                        text = { Text("El proceso se detendrá y no se conservarán las pistas incompletas.") },
+                                        confirmButton = { TextButton(onClick = {
+                                            showCancelConfirm = false
+                                            startService(Intent(this@MainActivity, StemProcessingService::class.java).setAction(StemProcessingService.ACTION_CANCEL))
+                                        }) { Text("Sí, cancelar") } },
+                                        dismissButton = { TextButton(onClick = { showCancelConfirm = false }) { Text("Seguir procesando") } }
+                                    )
                                 }
                             }
                         }
