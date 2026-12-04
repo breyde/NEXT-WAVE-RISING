@@ -122,6 +122,7 @@ class StemProcessingService : Service() {
         } catch (e: Exception) {
             prefs.edit().putBoolean("busy", false).putString("status", if (cancelled()) "Proceso cancelado" else "Error: " + (e.message ?: "desconocido"))
                 .putString("stage", "Finalizado").apply()
+            getSystemService(NotificationManager::class.java).cancel(ID)
         } finally {
             running = false
             try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
