@@ -1,23 +1,30 @@
 package com.breyde.diana
 
+import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
 
 class MainActivity : ComponentActivity() {
     private var webView: WebView? = null
     private var uploadCallback: ValueCallback<Array<Uri>>? = null
+    private var cameraOutputUri: Uri? = null
     private val fileRequestCode = 4107
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        window.navigationBarColor = android.graphics.Color.rgb(9, 11, 14)
+        window.statusBarColor = android.graphics.Color.rgb(16, 20, 26)
 
         val view = WebView(this)
         webView = view
@@ -28,14 +35,13 @@ class MainActivity : ComponentActivity() {
             allowFileAccess = true
             allowContentAccess = true
             databaseEnabled = true
-            builtInZoomControls = false
+            builtInZoomControls = true
             displayZoomControls = false
-            setSupportZoom(false)
+            setSupportZoom(true)
             mediaPlaybackRequiresUserGesture = true
         }
         view.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
-                // La aplicación funciona con recursos locales; no abre webs externas.
                 return request.url.scheme != "file" && request.url.scheme != "data" && request.url.scheme != "content"
             }
         }
@@ -48,11 +54,24 @@ class MainActivity : ComponentActivity() {
                 uploadCallback?.onReceiveValue(null)
                 uploadCallback = filePathCallback
                 return try {
-                    val intent = fileChooserParams?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
-                        type = "image/*"
-                        addCategory(Intent.CATEGORY_OPENABLE)
+                    if (fileChooserParams?.isCaptureEnabled == true) {
+                        val values = ContentValues().apply {
+                            put(MediaStore.Images.Media.DISPLAY_NAME, "DIANA_${System.currentTimeMillis()}.jpg")
+                            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                        }
+                        cameraOutputUri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                        val camera = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                            putExtra(MediaStore.EXTRA_OUTPUT, cameraOutputUri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                        }
+                        if (camera.resolveActivity(packageManager) != null) {
+                            startActivityForResult(camera, fileRequestCode)
+                        } else {
+                            launchGallery(fileChooserParams)
+                        }
+                    } else {
+                        launchGallery(fileChooserParams)
                     }
-                    startActivityForResult(Intent.createChooser(intent, "Selecciona la foto de la diana"), fileRequestCode)
                     true
                 } catch (_: Exception) {
                     uploadCallback?.onReceiveValue(null)
@@ -62,22 +81,36 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContentView(view)
-        if (savedInstanceState == null) {
-            view.loadUrl("file:///android_asset/index.html")
-        } else {
-            view.restoreState(savedInstanceState)
+        if (savedInstanceState == null) view.loadUrl("file:///android_asset/index.html")
+        else view.restoreState(savedInstanceState)
+    }
+
+    private fun launchGallery(params: FileChooserParams?) {
+        val intent = params?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+            type = "image/*"
+            addCategory(Intent.CATEGORY_OPENABLE)
         }
+        startActivityForResult(Intent.createChooser(intent, "Selecciona la foto de la diana"), fileRequestCode)
     }
 
     @Deprecated("Deprecated in Android, retained for WebView file chooser compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == fileRequestCode) {
-            val result = if (resultCode == RESULT_OK) {
-                WebChromeClient.FileChooserParams.parseResult(resultCode, data)
-            } else null
+            val result: Array<Uri>? = if (resultCode == RESULT_OK) {
+                val picked = data?.data
+                when {
+                    picked != null -> arrayOf(picked)
+                    cameraOutputUri != null -> arrayOf(cameraOutputUri!!)
+                    else -> WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+                }
+            } else {
+                cameraOutputUri?.let { contentResolver.delete(it, null, null) }
+                null
+            }
             uploadCallback?.onReceiveValue(result)
             uploadCallback = null
+            cameraOutputUri = null
         }
     }
 
@@ -94,10 +127,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         uploadCallback?.onReceiveValue(null)
-        webView?.apply {
-            stopLoading()
-            destroy()
-        }
+        webView?.apply { stopLoading(); destroy() }
         webView = null
         super.onDestroy()
     }
