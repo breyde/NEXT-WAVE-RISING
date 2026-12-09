@@ -14,6 +14,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 
 class MainActivity : ComponentActivity() {
@@ -21,6 +22,17 @@ class MainActivity : ComponentActivity() {
     private var uploadCallback: ValueCallback<Array<Uri>>? = null
     private var cameraOutputUri: Uri? = null
     private val fileRequestCode = 4107
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            launchCameraCapture()
+        } else {
+            Toast.makeText(this, "Permiso de cámara denegado. Puedes elegir una foto de la galería.", Toast.LENGTH_LONG).show()
+            uploadCallback?.onReceiveValue(null)
+            uploadCallback = null
+        }
+    }
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,7 +73,7 @@ class MainActivity : ComponentActivity() {
                         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                             launchCameraCapture()
                         } else {
-                            requestPermissions(arrayOf(Manifest.permission.CAMERA), 4108)
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                         }
                     } else {
                         launchGallery(fileChooserParams)
@@ -101,24 +113,6 @@ class MainActivity : ComponentActivity() {
             uploadCallback?.onReceiveValue(null)
             uploadCallback = null
             cameraOutputUri = null
-        }
-    }
-
-    @Deprecated("Deprecated in Android")
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 4108) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                launchCameraCapture()
-            } else {
-                Toast.makeText(this, "Permiso de cámara denegado. Puedes elegir una foto de la galería.", Toast.LENGTH_LONG).show()
-                uploadCallback?.onReceiveValue(null)
-                uploadCallback = null
-            }
         }
     }
 
