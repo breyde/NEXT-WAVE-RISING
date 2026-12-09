@@ -1865,7 +1865,7 @@
         label,
         shots: shotsValues,
         total,
-        source: 'IA Local',
+        source: photoShots.some(s => s.manual) ? 'Foto / Manual' : 'IA Local',
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       });
 
