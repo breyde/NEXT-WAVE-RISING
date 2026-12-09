@@ -1357,8 +1357,8 @@
       if (!p) return;
       const max = p.rounds.length - 1;
       if (max < 0) { viewedRoundIndex = -1; renderUserInfoBar(); return; }
-      if (viewedRoundIndex < 0) viewedRoundIndex = delta < 0 ? max : -1;
-      else viewedRoundIndex = Math.max(-1, Math.min(max, viewedRoundIndex + delta));
+      const slots = max + 2;
+      viewedRoundIndex = ((viewedRoundIndex + 1 + delta + slots) % slots) - 1;
       renderUserInfoBar();
     }
 
@@ -1374,7 +1374,7 @@
       document.getElementById('user-info-score').textContent = score;
       document.getElementById('user-info-round').textContent = `${round ? viewedRoundIndex + 1 : p.rounds.length + 1}/${Math.max(1,p.rounds.length + (round ? 0 : 1))}`;
       const buttons = document.querySelectorAll('.user-round-nav button');
-      if (buttons.length === 2) { buttons[0].disabled = p.rounds.length === 0 || viewedRoundIndex <= 0; buttons[1].disabled = p.rounds.length === 0 || viewedRoundIndex >= p.rounds.length - 1; }
+      if (buttons.length === 2) { buttons[0].disabled = p.rounds.length === 0; buttons[1].disabled = p.rounds.length === 0; }
     }
 
     function addPhotoManualShot(score) {
@@ -1875,6 +1875,7 @@
     }
 
     function renderPhotoShots() {
+      renderUserInfoBar();
       const total = photoShots.reduce((acc, s) => acc + s.score, 0);
       document.getElementById('photo-total-score').textContent = total;
       document.getElementById('photo-shot-count').textContent = `(${photoShots.length} ${photoShots.length === 1 ? 'disparo' : 'disparos'})`;
