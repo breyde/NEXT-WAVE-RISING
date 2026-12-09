@@ -845,6 +845,10 @@
               <input id="photo-auto-toggle" type="checkbox" checked onchange="photoAutoMode=this.checked; updatePhotoModeUI()" />
               <span>Auto (toca un punto para quitarlo; fuera para añadir)</span>
             </label>
+            <span id="photo-manual-modes" class="hidden" style="display:none;align-items:center;gap:8px;">
+              <label style="display:flex;align-items:center;gap:4px;"><input type="radio" name="photo-tap-mode" value="add" checked onchange="photoTapMode='add'" />Añadir</label>
+              <label style="display:flex;align-items:center;gap:4px;"><input type="radio" name="photo-tap-mode" value="remove" onchange="photoTapMode='remove'" />Quitar</label>
+            </span>
             <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
               <input id="photo-rings-toggle" type="checkbox" checked onchange="showPhotoRings=this.checked;drawReticleOverlay()" />
               <span>Mostrar anillos</span>
@@ -1764,7 +1768,12 @@
 
     function updatePhotoModeUI() {
       const auto = document.getElementById('photo-auto-toggle');
+      const manual = document.getElementById('photo-manual-modes');
       if (auto) photoAutoMode = auto.checked;
+      if (manual) {
+        manual.classList.toggle('hidden', photoAutoMode);
+        manual.style.display = photoAutoMode ? 'none' : 'inline-flex';
+      }
     }
 
     function savePhotoRound() {
