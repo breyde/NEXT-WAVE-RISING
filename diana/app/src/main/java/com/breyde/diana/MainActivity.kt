@@ -1,5 +1,8 @@
 package com.breyde.diana
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.widget.Toast
 import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
@@ -55,19 +58,10 @@ class MainActivity : ComponentActivity() {
                 uploadCallback = filePathCallback
                 return try {
                     if (fileChooserParams?.isCaptureEnabled == true) {
-                        val values = ContentValues().apply {
-                            put(MediaStore.Images.Media.DISPLAY_NAME, "DIANA_${System.currentTimeMillis()}.jpg")
-                            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
-                        }
-                        cameraOutputUri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                        val camera = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-                            putExtra(MediaStore.EXTRA_OUTPUT, cameraOutputUri)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                        }
-                        if (camera.resolveActivity(packageManager) != null) {
-                            startActivityForResult(camera, fileRequestCode)
+                        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                            launchCameraCapture()
                         } else {
-                            launchGallery(fileChooserParams)
+                            requestPermissions(arrayOf(Manifest.permission.CAMERA), 4108)
                         }
                     } else {
                         launchGallery(fileChooserParams)
@@ -83,6 +77,45 @@ class MainActivity : ComponentActivity() {
         setContentView(view)
         if (savedInstanceState == null) view.loadUrl("file:///android_asset/index.html")
         else view.restoreState(savedInstanceState)
+    }
+
+    private fun launchCameraCapture() {
+        try {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "DIANA_${System.currentTimeMillis()}.jpg")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            }
+            cameraOutputUri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            val camera = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, cameraOutputUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            }
+            if (camera.resolveActivity(packageManager) != null) {
+                startActivityForResult(camera, fileRequestCode)
+            } else {
+                Toast.makeText(this, "No se encontró una aplicación de cámara", Toast.LENGTH_LONG).show()
+                uploadCallback?.onReceiveValue(null)
+                uploadCallback = null
+            }
+        } catch (_: Exception) {
+            uploadCallback?.onReceiveValue(null)
+            uploadCallback = null
+            cameraOutputUri = null
+        }
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4108) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                launchCameraCapture()
+            } else {
+                Toast.makeText(this, "Permiso de cámara denegado. Puedes elegir una foto de la galería.", Toast.LENGTH_LONG).show()
+                uploadCallback?.onReceiveValue(null)
+                uploadCallback = null
+            }
+        }
     }
 
     private fun launchGallery(params: WebChromeClient.FileChooserParams?) {
