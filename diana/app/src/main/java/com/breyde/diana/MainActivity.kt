@@ -141,6 +141,23 @@ private fun DianaApp() {
                         FilterChip(selected = mode == "Agrupación recreativa", onClick = { mode = "Agrupación recreativa" }, label = { Text("Agrupación") })
                     }
                     Text(if (mode == "Suma de puntos") "Introduce los puntos obtenidos en cada ronda." else "Registra manualmente los grupos o conjuntos del juego.", color = Color.Gray, fontSize = 13.sp)
+
+                    if (mode == "Suma de puntos") {
+                        Text("PUNTUACIÓN RÁPIDA · TOCA PARA SUMAR", color = Blue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        points.split(",").mapNotNull { it.trim().toIntOrNull() }.chunked(3).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { score ->
+                                    Button(onClick = {
+                                        total += score
+                                        rounds++
+                                        persist()
+                                        status = "+$score puntos añadidos automáticamente."
+                                    }, modifier = Modifier.weight(1f)) { Text("+$score") }
+                                }
+                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
                     OutlinedTextField(entry, { entry = it }, label = { Text(if (mode == "Suma de puntos") "Puntos de la ronda" else "Cantidad de elementos") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
                     Button(onClick = {
                         val n = entry.toIntOrNull()
