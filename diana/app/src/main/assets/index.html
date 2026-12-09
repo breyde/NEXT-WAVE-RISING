@@ -71,6 +71,29 @@
     .hidden { display: none !important; }
 
     /* Layout & Header */
+    body.user-mode { background: #050608; }
+    body.user-mode header, body.user-mode nav, body.user-mode main > section:not(#tab-scan) { display:none !important; }
+    body.user-mode main { padding: 8px 8px 24px; max-width: 760px; }
+    body.user-mode #tab-scan { padding: 0; margin: 0; border: 0; box-shadow: none; background: transparent; }
+    body.user-mode #tab-scan > .sec-head,
+    body.user-mode #photo-workspace > .ai-bar,
+    body.user-mode #photo-workspace > .cv-tuning-grid,
+    body.user-mode #photo-workspace > .calib-box { display:none !important; }
+    body.user-mode #photo-stage { margin-bottom: 8px; border-radius: 10px; }
+    body.user-mode #photo-user-keypad { display:block !important; }
+    body.user-mode #photo-workspace { display:block; }
+    body.user-mode #photo-workspace > .summary-box { margin-top: 8px; }
+    #user-mode-exit { display:none; position:fixed; z-index:80; top:10px; right:10px; }
+    body.user-mode #user-mode-exit { display:block; }
+    #photo-user-keypad { display:none; margin:8px 0; }
+    .photo-keypad-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; }
+    .photo-keypad-grid button { min-height:42px; border:1px solid var(--bg-600); border-radius:10px; background:var(--bg-800); color:#fff; font-weight:800; font-family:var(--font-display); }
+    .photo-keypad-grid button:first-child { background:rgba(127,29,29,.55); }
+    .photo-user-actions { display:flex; gap:7px; margin-top:7px; }
+    .photo-user-actions button { flex:1; min-height:40px; border-radius:10px; border:1px solid var(--bg-600); background:var(--bg-800); color:#fff; font-weight:700; }
+    body.user-mode #no-photo-hint { display:none !important; }
+
+    /* Layout & Header */
     header {
       position: sticky;
       top: 0;
@@ -836,6 +859,7 @@
         <div class="ai-bar">
           <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
             <span style="font-size: 11px; font-weight: 800; color: var(--neon);">IA LOCAL CV:</span>
+            <button type="button" class="small-btn" onclick="toggleUserMode()">👤 Modo usuario</button>
             <button type="button" onclick="runLocalTargetDetection()" class="btn-neon-outline">
               🎯 Re-escanear en Local
             </button>
@@ -883,6 +907,29 @@
             <div class="spinner"></div>
             <p style="font-size: 13px; font-weight: 700; color: #fff;">Analizando píxeles y anillos en local...</p>
             <p style="font-size: 11px; color: var(--neon); margin-top: 4px;">Procesamiento 100% offline en tu dispositivo</p>
+          </div>
+        </div>
+
+        <div id="photo-user-keypad">
+          <div style="font-size:12px;color:var(--text-muted);font-weight:700;margin-bottom:6px;">AÑADIR PUNTUACIÓN MANUAL</div>
+          <div class="photo-keypad-grid">
+            <button type="button" onclick="addPhotoManualShot(0)">0</button>
+            <button type="button" onclick="addPhotoManualShot(1)">1</button>
+            <button type="button" onclick="addPhotoManualShot(2)">2</button>
+            <button type="button" onclick="addPhotoManualShot(3)">3</button>
+            <button type="button" onclick="addPhotoManualShot(4)">4</button>
+            <button type="button" onclick="addPhotoManualShot(5)">5</button>
+            <button type="button" onclick="addPhotoManualShot(6)">6</button>
+            <button type="button" onclick="addPhotoManualShot(7)">7</button>
+            <button type="button" onclick="addPhotoManualShot(8)">8</button>
+            <button type="button" onclick="addPhotoManualShot(9)">9</button>
+            <button type="button" onclick="addPhotoManualShot(10)" style="background:var(--accent);">10</button>
+            <button type="button" onclick="undoPhotoShot()">↶</button>
+          </div>
+          <div class="photo-user-actions">
+            <button type="button" onclick="document.getElementById('gallery-input').click()">📷 Cambiar foto</button>
+            <button type="button" onclick="clearPhotoShots()">Borrar puntos</button>
+            <button type="button" onclick="savePhotoRound()" style="background:var(--neon);color:#052e16;">Guardar ronda</button>
           </div>
         </div>
 
@@ -1256,13 +1303,37 @@
     // 3. CÁLCULO DE PUNTOS POR ANILLOS (1 A 10)
     // =========================================================================
     function scoreFromNormalizedPos(nx, ny) {
-      const dx = nx - reticle.cx;
-      const dy = ny - reticle.cy;
-      const dist = Math.sqrt(dx * dx + dy * dy);
+      // X/Y se guardan en porcentaje de la foto, pero los anillos son círculos en píxeles.
+      // Convertimos Y a la misma escala que X para evitar desplazamientos en fotos verticales.
+      const img = document.getElementById('target-photo');
+      const aspect = img && img.naturalWidth ? img.naturalHeight / img.naturalWidth : 1;
+      const dx = (nx - reticle.cx);
+      const dy = (ny - reticle.cy) * aspect;
+      const dist = Math.hypot(dx, dy);
       if (dist > reticle.r) return 0;
       const ratio = dist / reticle.r;
       const ring = Math.ceil((1 - ratio) * 10);
       return Math.max(1, Math.min(10, ring));
+    }
+
+    function toggleUserMode() {
+      document.body.classList.toggle('user-mode');
+      if (document.body.classList.contains('user-mode')) {
+        showToast('Modo usuario: foto y controles manuales', 'success');
+      }
+      requestAnimationFrame(drawReticleOverlay);
+    }
+
+    function addPhotoManualShot(score) {
+      photoShots.push({ nx: reticle.cx, ny: reticle.cy, score: Number(score), manual: true });
+      renderPhotoShots();
+      drawReticleOverlay();
+    }
+
+    function undoPhotoShot() {
+      if (photoShots.length) photoShots.pop();
+      renderPhotoShots();
+      drawReticleOverlay();
     }
 
     function shotClass(val) {
@@ -1363,7 +1434,7 @@
      *    como en zona negra (cartón claro/desgarro), filtrando números impresos y ruido.
      */
     function analyzeTargetImageLocally(img) {
-      const maxDim = 420;
+      const maxDim = 720;
       const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
       const w = Math.max(120, Math.round(img.naturalWidth * scale));
       const h = Math.max(120, Math.round(img.naturalHeight * scale));
@@ -1587,7 +1658,7 @@
     function recalculatePhotoScores() {
       photoShots = photoShots.map(s => ({
         ...s,
-        score: scoreFromNormalizedPos(s.nx, s.ny)
+        score: s.manual ? s.score : scoreFromNormalizedPos(s.nx, s.ny)
       }));
       renderPhotoShots();
     }
@@ -1642,6 +1713,7 @@
       }
 
       photoShots.forEach((shot, idx) => {
+        if (shot.manual) return;
         const sx = (shot.nx / 100) * rect.width;
         const sy = (shot.ny / 100) * rect.height;
 
@@ -1713,6 +1785,7 @@
         let nearestIdx = -1;
         let nearestDist = Infinity;
         photoShots.forEach((shot, idx) => {
+          if (shot.manual) return;
           const rect = canvas.getBoundingClientRect();
           const dx = (shot.nx - pt.nx) * rect.width / 100;
           const dy = (shot.ny - pt.ny) * rect.height / 100;
@@ -1749,7 +1822,7 @@
         chip.type = 'button';
         chip.className = `shot-badge ${shotClass(s.score)}`;
         chip.title = 'Toca para quitar este disparo';
-        chip.textContent = `#${i + 1}: ${s.score} ✕`;
+        chip.textContent = `${s.manual ? 'Manual' : '#' + (i + 1)}: ${s.score} ✕`;
         chip.onclick = () => {
           photoShots.splice(i, 1);
           renderPhotoShots();
