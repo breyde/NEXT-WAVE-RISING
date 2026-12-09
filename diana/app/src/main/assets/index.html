@@ -650,12 +650,13 @@
     nav {
       position: fixed;
       bottom: 0;
+      bottom: env(safe-area-inset-bottom, 0px);
       inset-x: 0;
       z-index: 30;
       background: rgba(16, 20, 26, 0.96);
       backdrop-filter: blur(10px);
       border-top: 1px solid var(--bg-700);
-      padding: 6px 8px;
+      padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
     }
 
     .nav-grid {
@@ -839,15 +840,16 @@
               🎯 Re-escanear en Local
             </button>
           </div>
-          <div style="display: flex; align-items: center; gap: 10px; font-size: 11px; color: #d1d5db;">
-            <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;">
-              <input type="radio" name="photo-tap-mode" value="add" checked onchange="photoTapMode = 'add'" />
-              <span>+ Añadir</span>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:11px;color:#d1d5db;">
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+              <input id="photo-auto-toggle" type="checkbox" checked onchange="photoAutoMode=this.checked; updatePhotoModeUI()" />
+              <span>Auto (toca un punto para quitarlo; fuera para añadir)</span>
             </label>
-            <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;">
-              <input type="radio" name="photo-tap-mode" value="remove" onchange="photoTapMode = 'remove'" />
-              <span>✕ Borrar</span>
+            <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+              <input id="photo-rings-toggle" type="checkbox" checked onchange="showPhotoRings=this.checked;drawReticleOverlay()" />
+              <span>Mostrar anillos</span>
             </label>
+            <button type="button" class="small-btn" onclick="clearPhotoShots()">Borrar todos los puntos</button>
           </div>
         </div>
 
@@ -1140,6 +1142,8 @@
 
     let currentTab = 'scan';
     let photoTapMode = 'add';
+    let photoAutoMode = true;
+    let showPhotoRings = true;
     let photoShots = [];
     let manualShots = [];
     let reticle = { cx: 50, cy: 50, r: 36 };
@@ -1604,7 +1608,7 @@
       const cy = (reticle.cy / 100) * rect.height;
       const rPx = (reticle.r / 100) * rect.width;
 
-      for (let ring = 10; ring >= 1; ring--) {
+      if (showPhotoRings) for (let ring = 10; ring >= 1; ring--) {
         const frac = (11 - ring) / 10;
         const rad = rPx * frac;
         ctx.beginPath();
@@ -1622,14 +1626,16 @@
         ctx.stroke();
       }
 
-      ctx.strokeStyle = '#00f59b';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(cx - 10, cy);
-      ctx.lineTo(cx + 10, cy);
-      ctx.moveTo(cx, cy - 10);
-      ctx.lineTo(cx, cy + 10);
-      ctx.stroke();
+      if (showPhotoRings) {
+        ctx.strokeStyle = '#00f59b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 10, cy);
+        ctx.lineTo(cx + 10, cy);
+        ctx.moveTo(cx, cy - 10);
+        ctx.lineTo(cx, cy + 10);
+        ctx.stroke();
+      }
 
       photoShots.forEach((shot, idx) => {
         const sx = (shot.nx / 100) * rect.width;
@@ -1700,28 +1706,26 @@
         if (moved > 8) return;
 
         const pt = getCanvasCoords(e.clientX, e.clientY);
-        if (photoTapMode === 'add') {
+        let nearestIdx = -1;
+        let nearestDist = Infinity;
+        photoShots.forEach((shot, idx) => {
+          const rect = canvas.getBoundingClientRect();
+          const dx = (shot.nx - pt.nx) * rect.width / 100;
+          const dy = (shot.ny - pt.ny) * rect.height / 100;
+          const dist = Math.hypot(dx, dy);
+          if (dist < nearestDist) { nearestDist = dist; nearestIdx = idx; }
+        });
+        const hitExisting = nearestIdx >= 0 && nearestDist <= 22;
+        if ((photoAutoMode || photoTapMode === 'remove') && hitExisting) {
+          photoShots.splice(nearestIdx, 1);
+          showToast('Impacto eliminado', 'info');
+        } else if (photoAutoMode || photoTapMode === 'add') {
           const score = scoreFromNormalizedPos(pt.nx, pt.ny);
           photoShots.push({ nx: pt.nx, ny: pt.ny, score });
-          renderPhotoShots();
-          drawReticleOverlay();
           showToast(`Impacto añadido: ${score} pts`, 'info');
-        } else {
-          if (photoShots.length === 0) return;
-          let bestIdx = 0;
-          let bestDist = Infinity;
-          photoShots.forEach((s, idx) => {
-            const d = Math.hypot(s.nx - pt.nx, s.ny - pt.ny);
-            if (d < bestDist) {
-              bestDist = d;
-              bestIdx = idx;
-            }
-          });
-          photoShots.splice(bestIdx, 1);
-          renderPhotoShots();
-          drawReticleOverlay();
-          showToast('Impacto eliminado', 'info');
         }
+        renderPhotoShots();
+        drawReticleOverlay();
       });
     }
 
@@ -1755,6 +1759,12 @@
       photoShots = [];
       renderPhotoShots();
       drawReticleOverlay();
+      showToast('Todos los puntos borrados', 'info');
+    }
+
+    function updatePhotoModeUI() {
+      const auto = document.getElementById('photo-auto-toggle');
+      if (auto) photoAutoMode = auto.checked;
     }
 
     function savePhotoRound() {
