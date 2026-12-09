@@ -1,4 +1,4 @@
-name: Build DIANA APK
+name: Build DIANA RELEASE APK
 on:
   workflow_dispatch:
   push:
@@ -6,7 +6,7 @@ on:
       - 'diana/**'
       - '.github/workflows/build-diana.yml'
 permissions:
-  contents: write
+  contents: read
   actions: read
 jobs:
   build:
@@ -18,12 +18,12 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build debug APK
+      - name: Build signed RELEASE APK
         working-directory: diana
-        run: gradle :app:assembleDebug
-      - name: Upload APK artifact
+        run: gradle :app:assembleRelease
+      - name: Upload DIANA RELEASE APK
         uses: actions/upload-artifact@v4
         with:
-          name: DIANA-1.0
-          path: diana/app/build/outputs/apk/debug/app-debug.apk
+          name: DIANA-1.1-RELEASE
+          path: diana/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
