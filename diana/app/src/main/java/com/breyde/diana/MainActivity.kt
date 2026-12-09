@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
         else view.restoreState(savedInstanceState)
     }
 
-    private fun launchGallery(params: FileChooserParams?) {
+    private fun launchGallery(params: WebChromeClient.FileChooserParams?) {
         val intent = params?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
             type = "image/*"
             addCategory(Intent.CATEGORY_OPENABLE)
