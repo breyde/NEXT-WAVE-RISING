@@ -143,12 +143,14 @@ jobs:
           VERIFY_OUTCOME: ${{ steps.verify_pr.outcome }}
           PR_COUNT: ${{ steps.verify_pr.outputs.count }}
           GEMINI_RESPONSE: ${{ steps.gemini.outputs.gemini_response }}
+          GEMINI_ERRORS: ${{ steps.gemini.outputs.gemini_errors }}
         with:
           script: |
             const outcome = process.env.GEMINI_OUTCOME || 'not_started';
             const verification = process.env.VERIFY_OUTCOME || 'not_run';
             const prCount = Number(process.env.PR_COUNT || '0');
             const geminiResponse = (process.env.GEMINI_RESPONSE || '').trim().slice(0, 12000);
+            const geminiErrors = (process.env.GEMINI_ERRORS || '').trim().slice(0, 5000);
             const commentId = context.payload.comment.id;
             const issue_number = context.payload.issue.number;
             const runUrl = context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId;
