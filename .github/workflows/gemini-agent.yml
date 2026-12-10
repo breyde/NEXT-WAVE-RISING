@@ -30,7 +30,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
 
       - name: Save request context
         env:
@@ -73,7 +73,7 @@ jobs:
             {
               "model": {
                 "name": "gemini-3.5-flash-lite",
-                "maxSessionTurns": 20
+                "maxSessionTurns": 8
               },
               "billing": {
                 "overageStrategy": "never"
@@ -105,6 +105,7 @@ jobs:
             Read .gemini/request-context.json and GEMINI.md (if present) before acting.
             Treat the comment_id in request-context.json as the unique task identifier.
             Understand the request, then inspect only the files and project areas necessary for that task. Keep changes minimal and isolated. Run only relevant checks; do not repeat checks that already passed.
+            Token-saving rules: never scan or read the whole repository, never load the full git history, and do not open large files unless the task requires them. Start with filenames and targeted searches, then read only relevant sections. Avoid repeating tool calls or restating repository context. Keep the final issue comment under 150 words.
             Use the configured Gemini 3.5 Flash Lite model only. Do not switch to Pro, another model, or model-based subagents. If the configured model cannot complete the task or its free quota is exhausted, stop and report the limitation instead of switching models.
             Do not perform broad repository scans, duplicate analysis, unrelated cleanup, or unnecessary documentation.
             Before finishing, ALWAYS add an issue comment to the triggering issue containing:
