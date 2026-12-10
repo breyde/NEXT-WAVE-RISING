@@ -73,7 +73,7 @@ jobs:
             {
               "model": {
                 "name": "gemini-3.5-flash-lite",
-                "maxSessionTurns": 8
+                "maxSessionTurns": 16
               },
               "billing": {
                 "overageStrategy": "never"
