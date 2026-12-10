@@ -30,7 +30,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 0
 
       - name: Save request context
         env:
@@ -50,12 +50,12 @@ jobs:
           script: |
             const issue_number = context.payload.issue.number;
             const commentId = context.payload.comment.id;
-            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const runUrl = context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId;
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number,
-              body: `⏳ **Gemini ha iniciado esta petición.**\\n\\n- Comentario procesado: #${commentId}\\n- Ejecución: [ver estado en Actions](${runUrl})\\n- Resultado final: se publicará aquí al terminar.`
+              body: '⏳ **Gemini ha iniciado esta petición.**\n\n- Comentario procesado: #' + commentId + '\n- Ejecución: [ver estado en Actions](' + runUrl + ')\n- Resultado final: se publicará aquí al terminar.'
             });
 
       - name: Run Gemini autonomous developer
@@ -89,28 +89,54 @@ jobs:
             Read .gemini/request-context.json and GEMINI.md (if present) once. Execute only the requested task in the local workspace.
             Keep context minimal: inspect only the exact files needed, never scan the whole repository, never read large unrelated files, and do not repeat successful reads or commands.
             Use local file tools, git, and the GitHub CLI (gh). The CLI is authenticated through GH_TOKEN. Do not use Docker or MCP servers.
-            If a pull request is needed, create it with gh. Before finishing, post one concise summary comment on the triggering issue using gh issue comment. Read issue_number and comment_id from .gemini/request-context.json and include TASK_ID (comment_id), changed files, tests and blockers.
+            The request context contains comment_id. Use it as TASK_ID.
+            Make all requested changes on a new branch named gemini/task-${{ github.event.comment.id }}; never commit task changes directly to main.
+            If you make code changes, commit them, push the branch, and create a pull request targeting main. The PR title MUST include [TASK-${{ github.event.comment.id }}], and the PR body MUST include the same marker, a concise summary, tests, and any blockers. Do not claim completion unless the PR URL is returned by gh.
+            If no code change is necessary, explain why in the issue comment and do not create an empty PR.
+            Before finishing, post one concise summary comment on the triggering issue using gh issue comment. Include TASK_ID, changed files, tests, PR URL (if created), and blockers.
             Use only the configured Gemini 3.5 Flash Lite model. Do not switch models or use subagents. If quota is exhausted, stop and report the limitation.
+
+      - name: Verify task pull request exists
+        id: verify_pr
+        if: steps.gemini.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TASK_ID: ${{ github.event.comment.id }}
+        run: |
+          set -euo pipefail
+          marker="[TASK-$TASK_ID]"
+          count="$(gh pr list --state all --json number,title,body --jq --arg marker "$marker" '[.[] | select(((.title // "") + " " + (.body // "")) | contains($marker))] | length')"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          if [ "$count" -eq 0 ]; then
+            echo "::error::Gemini terminó sin crear el Pull Request esperado ($marker)."
+            exit 1
+          fi
+          echo "Encontrado Pull Request para $marker."
 
       - name: Publish execution result
         if: always()
         uses: actions/github-script@v7
         env:
           GEMINI_OUTCOME: ${{ steps.gemini.outcome }}
+          VERIFY_OUTCOME: ${{ steps.verify_pr.outcome }}
         with:
           script: |
             const outcome = process.env.GEMINI_OUTCOME || 'not_started';
+            const verification = process.env.VERIFY_OUTCOME || 'not_run';
             const commentId = context.payload.comment.id;
             const issue_number = context.payload.issue.number;
-            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const status = outcome === 'success'
-              ? '✅ **La ejecución de Gemini terminó sin error técnico.**'
-              : outcome === 'failure'
-                ? '❌ **La ejecución de Gemini falló.** La petición no debe considerarse completada.'
-                : `⚠️ **La ejecución terminó con estado: ${outcome}.**`;
+            const runUrl = context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId;
+            let status;
+            if (outcome !== 'success') {
+              status = '❌ **Gemini falló. La petición no está completada.**';
+            } else if (verification !== 'success') {
+              status = '❌ **Gemini terminó, pero no se encontró el Pull Request obligatorio. La petición no está completada.**';
+            } else {
+              status = '✅ **Gemini creó y se verificó el Pull Request.**';
+            }
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number,
-              body: `${status}\\n\\n- Comentario solicitado: #${commentId}\\n- Resultado técnico: ${outcome}\\n- [Abrir logs y pasos de esta ejecución](${runUrl})`
+              body: status + '\n\n- Comentario solicitado: #' + commentId + '\n- Resultado Gemini: ' + outcome + '\n- Verificación PR: ' + verification + '\n- [Abrir logs y pasos de esta ejecución](' + runUrl + ')'
             });
