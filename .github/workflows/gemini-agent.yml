@@ -72,7 +72,11 @@ jobs:
           settings: |-
             {
               "model": {
-                "maxSessionTurns": 40
+                "name": "gemini-3.5-flash-lite",
+                "maxSessionTurns": 20
+              },
+              "billing": {
+                "overageStrategy": "never"
               },
               "telemetry": {
                 "enabled": true,
@@ -100,7 +104,9 @@ jobs:
             You are the autonomous software engineer for this repository.
             Read .gemini/request-context.json and GEMINI.md (if present) before acting.
             Treat the comment_id in request-context.json as the unique task identifier.
-            Understand the full request, inspect the codebase, execute any necessary builds or tests, implement the complete requested changes, and apply them directly to the requested branch or create a pull request as appropriate.
+            Understand the request, then inspect only the files and project areas necessary for that task. Keep changes minimal and isolated. Run only relevant checks; do not repeat checks that already passed.
+            Use the configured Gemini 3.5 Flash Lite model only. Do not switch to Pro, another model, or model-based subagents. If the configured model cannot complete the task or its free quota is exhausted, stop and report the limitation instead of switching models.
+            Do not perform broad repository scans, duplicate analysis, unrelated cleanup, or unnecessary documentation.
             Before finishing, ALWAYS add an issue comment to the triggering issue containing:
             TASK_ID (the triggering comment_id), a concise summary of inspected files, changes made, branch name or PR URL if created, tests run and their outcomes, and any blockers.
 
