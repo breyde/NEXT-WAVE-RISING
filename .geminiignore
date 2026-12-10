@@ -1,0 +1,22 @@
+# Gemini CLI: exclude generated, dependency and binary media files from context
+.git/
+node_modules/
+dist/
+build/
+coverage/
+.next/
+.gradle/
+.android/
+*.log
+*.apk
+*.aab
+*.zip
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.mp4
+*.mov
+*.webm
+*.mkv
