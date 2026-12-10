@@ -1258,8 +1258,10 @@
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        return true;
       } catch (e) {
         console.warn('Error guardando localStorage:', e);
+        return false;
       }
     }
 
@@ -1318,7 +1320,8 @@
           renderUserInfoBar();
         };
         btn.innerHTML = `
-          <div style="font-size: 13px; font-weight: 700; white-space: nowrap;">${escapeHtml(p.name)}</div>
+          ${p.photoData ? '<img src="' + p.photoData + '" alt="" style="width:30px;height:30px;object-fit:cover;border-radius:50%;vertical-align:middle;margin-right:6px;">' : ''}
+          <span style="font-size: 13px; font-weight: 700; white-space: nowrap;">${escapeHtml(p.name)}</span>
           <div style="font-size: 11px; font-family: var(--font-display); color: ${isActive ? 'var(--neon)' : 'var(--text-muted)'}; margin-top: 2px;">${getPlayerTotal(p)} pts</div>
         `;
         strip.appendChild(btn);
@@ -2114,21 +2117,74 @@
         div.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(25,32,42,0.8);border:1px solid var(--bg-700);border-radius:12px;padding:10px 12px;margin-bottom:8px;';
 
         div.innerHTML = `
-          <div style="min-width:0;">
-            <div style="font-weight:700;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name)}</div>
-            <div style="font-size:11px;color:var(--text-muted);">${getPlayerTotal(p)} pts · ${p.rounds.length} rondas</div>
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+            ${p.photoData ? '<img src="' + p.photoData + '" alt="Foto de ' + escapeHtml(p.name) + '" style="width:52px;height:52px;object-fit:cover;border-radius:12px;border:1px solid var(--bg-600);">' : '<div style="width:52px;height:52px;display:grid;place-items:center;border-radius:12px;background:var(--bg-800);font-size:23px;">👤</div>'}
+            <div style="min-width:0;">
+              <div style="font-weight:700;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.name)}</div>
+              <div style="font-size:11px;color:var(--text-muted);">${getPlayerTotal(p)} pts · ${p.rounds.length} rondas</div>
+              <div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;">
+                <button type="button" onclick="document.getElementById('participant-photo-${p.id}').click()" class="small-btn" style="background:var(--bg-700);color:#fff;">📷 ${p.photoData ? 'Cambiar foto' : 'Hacer foto'}</button>
+                ${p.photoData ? '<button type="button" onclick="removeParticipantPhoto(\'' + p.id + '\')" class="small-btn" style="background:rgba(127,29,29,.5);color:#fca5a5;">Quitar</button>' : ''}
+                <input id="participant-photo-${p.id}" type="file" accept="image/*" capture="environment" style="display:none" onchange="handleParticipantPhoto(event,'${p.id}')">
+              </div>
+            </div>
           </div>
-          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-direction:column;">
             <button type="button" onclick="toggleVip('${p.id}')" class="small-btn" style="background:${p.isVip ? 'rgba(251,191,36,0.2)' : 'var(--bg-700)'};color:${p.isVip ? 'var(--gold)' : '#d1d5db'};">
               ${p.isVip ? '👑 VIP' : 'Hacer VIP'}
             </button>
-            <button type="button" onclick="removePlayer('${p.id}')" class="small-btn" style="background:rgba(127,29,29,0.5);color:#fca5a5;">
-              ✕
-            </button>
+            <button type="button" onclick="removePlayer('${p.id}')" class="small-btn" style="background:rgba(127,29,29,0.5);color:#fca5a5;">✕</button>
           </div>
         `;
         list.appendChild(div);
       });
+    }
+
+    function handleParticipantPhoto(event, playerId) {
+      const file = event.target.files && event.target.files[0];
+      const player = state.players.find(item => item.id === playerId);
+      if (!file || !player) return;
+      if (!file.type || !file.type.startsWith('image/')) {
+        showToast('Selecciona una imagen válida.', 'error');
+        event.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const image = new Image();
+        image.onload = () => {
+          const maxSide = 720;
+          const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+          const context = canvas.getContext('2d');
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          const previous = player.photoData || null;
+          player.photoData = canvas.toDataURL('image/jpeg', 0.76);
+          if (!saveState()) {
+            player.photoData = previous;
+            showToast('No hay espacio local suficiente para guardar la foto.', 'error');
+          } else {
+            showToast('Foto del participante guardada en este dispositivo.', 'success');
+          }
+          renderAll();
+        };
+        image.onerror = () => showToast('No se pudo leer la imagen.', 'error');
+        image.src = reader.result;
+      };
+      reader.onerror = () => showToast('No se pudo abrir la fotografía.', 'error');
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function removeParticipantPhoto(playerId) {
+      const player = state.players.find(item => item.id === playerId);
+      if (!player) return;
+      delete player.photoData;
+      saveState();
+      renderAll();
+      showToast('Foto eliminada del participante.', 'info');
     }
 
     function addPlayerFromForm(e) {
