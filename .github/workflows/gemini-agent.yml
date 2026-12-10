@@ -42,15 +42,7 @@ jobs:
           COMMENT_AUTHOR: ${{ github.actor }}
         run: |
           mkdir -p .gemini
-          jq -n \\
-            --arg request "$REQUEST" \\
-            --arg issue "$ISSUE_NUMBER" \\
-            --arg comment_id "$COMMENT_ID" \\
-            --arg comment_url "$COMMENT_URL" \\
-            --arg repository "$REPOSITORY" \\
-            --arg author "$COMMENT_AUTHOR" \\
-            '{request:$request, issue_number:$issue, comment_id:$comment_id, comment_url:$comment_url, repository:$repository, author:$author}' \\
-            > .gemini/request-context.json
+          jq -n --arg request "$REQUEST" --arg issue "$ISSUE_NUMBER" --arg comment_id "$COMMENT_ID" --arg comment_url "$COMMENT_URL" --arg repository "$REPOSITORY" --arg author "$COMMENT_AUTHOR" '{request:$request, issue_number:$issue, comment_id:$comment_id, comment_url:$comment_url, repository:$repository, author:$author}' > .gemini/request-context.json
 
       - name: Announce request started
         uses: actions/github-script@v7
