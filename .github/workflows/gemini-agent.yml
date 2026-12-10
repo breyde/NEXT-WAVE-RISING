@@ -64,6 +64,7 @@ jobs:
         env:
           GEMINI_CLI_TRUST_WORKSPACE: "true"
           GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           gemini_cli_version: latest
@@ -73,7 +74,7 @@ jobs:
             {
               "model": {
                 "name": "gemini-3.5-flash-lite",
-                "maxSessionTurns": 16
+                "maxSessionTurns": 12
               },
               "billing": {
                 "overageStrategy": "never"
@@ -83,34 +84,13 @@ jobs:
                 "target": "local",
                 "outfile": ".gemini/telemetry.log"
               },
-              "mcpServers": {
-                "github": {
-                  "command": "docker",
-                  "args": [
-                    "run",
-                    "-i",
-                    "--rm",
-                    "-e",
-                    "GITHUB_PERSONAL_ACCESS_TOKEN",
-                    "ghcr.io/github/github-mcp-server:v0.27.0"
-                  ],
-                  "env": {
-                    "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}",
-                    "GITHUB_TOOLSETS": "repos,issues,pull_requests"
-                  }
-                }
-              }
             }
           prompt: |-
-            You are the autonomous software engineer for this repository.
-            Read .gemini/request-context.json and GEMINI.md (if present) before acting.
-            Treat the comment_id in request-context.json as the unique task identifier.
-            Understand the request, then inspect only the exact files needed. Keep changes minimal and isolated.
-            Strict context budget: never scan the repository, list directories recursively, read large files in full, or load git history. Use targeted filename searches and small file sections. Read GEMINI.md at most once and only when present. Do not fetch unrelated issues, pull requests, commits, logs, or file contents. Never repeat a successful read or tool call; reuse information already obtained. If the task is broad, ask for one specific clarification instead of exploring the whole project. Keep the final issue comment under 100 words.
-            Use the configured Gemini 3.5 Flash Lite model only. Do not switch to Pro, another model, or model-based subagents. If the configured model cannot complete the task or its free quota is exhausted, stop and report the limitation instead of switching models.
-            Do not perform broad repository scans, duplicate analysis, unrelated cleanup, or unnecessary documentation.
-            Before finishing, ALWAYS add an issue comment to the triggering issue containing:
-            TASK_ID (the triggering comment_id), a concise summary of inspected files, changes made, branch name or PR URL if created, tests run and their outcomes, and any blockers.
+            Read .gemini/request-context.json and GEMINI.md (if present) once. Execute only the requested task in the local workspace.
+            Keep context minimal: inspect only the exact files needed, never scan the whole repository, never read large unrelated files, and do not repeat successful reads or commands.
+            Use local file tools, git, and the GitHub CLI (gh). The CLI is authenticated through GH_TOKEN. Do not use Docker or MCP servers.
+            If a pull request is needed, create it with gh. Before finishing, post one concise summary comment on the triggering issue using gh issue comment. Read issue_number and comment_id from .gemini/request-context.json and include TASK_ID (comment_id), changed files, tests and blockers.
+            Use only the configured Gemini 3.5 Flash Lite model. Do not switch models or use subagents. If quota is exhausted, stop and report the limitation.
 
       - name: Publish execution result
         if: always()
