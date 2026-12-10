@@ -95,7 +95,8 @@ jobs:
                     "ghcr.io/github/github-mcp-server:v0.27.0"
                   ],
                   "env": {
-                    "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
+                    "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}",
+                    "GITHUB_TOOLSETS": "repos,issues,pull_requests"
                   }
                 }
               }
@@ -104,8 +105,8 @@ jobs:
             You are the autonomous software engineer for this repository.
             Read .gemini/request-context.json and GEMINI.md (if present) before acting.
             Treat the comment_id in request-context.json as the unique task identifier.
-            Understand the request, then inspect only the files and project areas necessary for that task. Keep changes minimal and isolated. Run only relevant checks; do not repeat checks that already passed.
-            Token-saving rules: never scan or read the whole repository, never load the full git history, and do not open large files unless the task requires them. Start with filenames and targeted searches, then read only relevant sections. Avoid repeating tool calls or restating repository context. Keep the final issue comment under 150 words.
+            Understand the request, then inspect only the exact files needed. Keep changes minimal and isolated.
+            Strict context budget: never scan the repository, list directories recursively, read large files in full, or load git history. Use targeted filename searches and small file sections. Read GEMINI.md at most once and only when present. Do not fetch unrelated issues, pull requests, commits, logs, or file contents. Never repeat a successful read or tool call; reuse information already obtained. If the task is broad, ask for one specific clarification instead of exploring the whole project. Keep the final issue comment under 100 words.
             Use the configured Gemini 3.5 Flash Lite model only. Do not switch to Pro, another model, or model-based subagents. If the configured model cannot complete the task or its free quota is exhausted, stop and report the limitation instead of switching models.
             Do not perform broad repository scans, duplicate analysis, unrelated cleanup, or unnecessary documentation.
             Before finishing, ALWAYS add an issue comment to the triggering issue containing:
