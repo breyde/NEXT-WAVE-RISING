@@ -83,7 +83,7 @@ jobs:
                 "enabled": true,
                 "target": "local",
                 "outfile": ".gemini/telemetry.log"
-              },
+              }
             }
           prompt: |-
             Read .gemini/request-context.json and GEMINI.md (if present) once. Execute only the requested task in the local workspace.
