@@ -93,8 +93,30 @@ jobs:
             Make all requested changes on a new branch named gemini/task-${{ github.event.comment.id }}; never commit task changes directly to main.
             If you make code changes, commit them, push the branch, and create a pull request targeting main. The PR title MUST include [TASK-${{ github.event.comment.id }}], and the PR body MUST include the same marker, a concise summary, tests, and any blockers. Do not claim completion unless the PR URL is returned by gh.
             If no code change is necessary, explain why in the issue comment and do not create an empty PR.
-            Before finishing, post one concise summary comment on the triggering issue using gh issue comment. Include TASK_ID, changed files, tests, PR URL (if created), and blockers.
+            Before finishing, create gemini-artifacts/resultado-gemini.md with the complete useful result in Spanish. For reviews, list the files actually inspected, findings with file paths, exact proposed edits (or state clearly that no edits are needed), tests/checks actually run, PR URL if created, and blockers. Never claim to have inspected files you did not open. Do not leave the report empty. Also post a concise summary comment on the triggering issue using gh issue comment, linking the report artifact only if its URL is known. Include TASK_ID, changed files, tests, PR URL (if created), and blockers.
             Use only the configured Gemini 3.5 Flash Lite model. Do not switch models or use subagents. If quota is exhausted, stop and report the limitation.
+
+      - name: Prepare Gemini report
+        if: always()
+        run: |
+          mkdir -p gemini-artifacts
+          if [ ! -s gemini-artifacts/resultado-gemini.md ]; then
+            cat > gemini-artifacts/resultado-gemini.md <<'EOF'
+          # Resultado de Gemini
+
+          No se generó un informe de texto. La ejecución no puede considerarse una revisión completada.
+          Consulta los registros de Actions para diagnosticar por qué Gemini no guardó el resultado.
+          EOF
+          fi
+
+      - name: Upload Gemini report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultado-gemini-\${{ github.event.comment.id }}
+          path: gemini-artifacts/resultado-gemini.md
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Verify task pull request exists
         id: verify_pr
