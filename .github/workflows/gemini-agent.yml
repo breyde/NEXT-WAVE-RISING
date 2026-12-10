@@ -1,6 +1,6 @@
 name: Gemini Autonomous Developer
 
-run-name: "Gemini · issue #${{ github.event.issue.number }} · comment ${{ github.event.comment.id }}"
+run-name: "Gemini · issue #\${{ github.event.issue.number }} · comment \${{ github.event.comment.id }}"
 
 on:
   issue_comment:
@@ -12,13 +12,13 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: gemini-${{ github.event.issue.number }}
+  group: gemini-\${{ github.event.issue.number }}
   cancel-in-progress: false
 
 jobs:
   gemini:
     if: >-
-      ${{ github.event.sender.type == 'User' &&
+      \${{ github.event.sender.type == 'User' &&
           startsWith(github.event.comment.body, '@gemini-cli') &&
           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
     runs-on: ubuntu-latest
@@ -31,22 +31,22 @@ jobs:
 
       - name: Save request context
         env:
-          REQUEST: ${{ github.event.comment.body }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          COMMENT_ID: ${{ github.event.comment.id }}
-          COMMENT_URL: ${{ github.event.comment.html_url }}
-          REPOSITORY: ${{ github.repository }}
-          COMMENT_AUTHOR: ${{ github.actor }}
+          REQUEST: \${{ github.event.comment.body }}
+          ISSUE_NUMBER: \${{ github.event.issue.number }}
+          COMMENT_ID: \${{ github.event.comment.id }}
+          COMMENT_URL: \${{ github.event.comment.html_url }}
+          REPOSITORY: \${{ github.repository }}
+          COMMENT_AUTHOR: \${{ github.actor }}
         run: |
           mkdir -p .gemini
-          jq -n \\
-            --arg request "$REQUEST" \\
-            --arg issue "$ISSUE_NUMBER" \\
-            --arg comment_id "$COMMENT_ID" \\
-            --arg comment_url "$COMMENT_URL" \\
-            --arg repository "$REPOSITORY" \\
-            --arg author "$COMMENT_AUTHOR" \\
-            '{request:$request, issue_number:$issue, comment_id:$comment_id, comment_url:$comment_url, repository:$repository, author:$author}' \\
+          jq -n \
+            --arg request "$REQUEST" \
+            --arg issue "$ISSUE_NUMBER" \
+            --arg comment_id "$COMMENT_ID" \
+            --arg comment_url "$COMMENT_URL" \
+            --arg repository "$REPOSITORY" \
+            --arg author "$COMMENT_AUTHOR" \
+            '{request:$request, issue_number:$issue, comment_id:$comment_id, comment_url:$comment_url, repository:$repository, author:$author}' \
             > .gemini/request-context.json
 
       - name: Announce request started
@@ -55,10 +55,10 @@ jobs:
           script: |
             const issue = context.issue;
             const commentId = context.payload.comment.id;
-            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const runUrl = \`\${context.serverUrl}/\${context.repo.owner}/\${context.repo.repo}/actions/runs/\${context.runId}\`;
             await github.rest.issues.createComment({
               ...issue,
-              body: `⏳ **Gemini ha iniciado esta petición.**\\n\\n- Comentario procesado: #${commentId}\\n- Ejecución: [ver estado en Actions](${runUrl})\\n- Resultado final: se publicará aquí al terminar.\\n\\nEste aviso confirma el inicio, no que el trabajo esté completado.`
+              body: \`⏳ **Gemini ha iniciado esta petición.**\\n\\n- Comentario procesado: #\${commentId}\\n- Ejecución: [ver estado en Actions](\${runUrl})\\n- Resultado final: se publicará aquí al terminar.\\n\\nEste aviso confirma el inicio, no que el trabajo esté completado.\`
             });
 
       - name: Run Gemini autonomous developer
@@ -66,12 +66,12 @@ jobs:
         uses: google-github-actions/run-gemini-cli@v0
         env:
           GEMINI_CLI_TRUST_WORKSPACE: "true"
-          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: \${{ github.token }}
         with:
-          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          gemini_api_key: \${{ secrets.GEMINI_API_KEY }}
           gemini_cli_version: latest
           workflow_name: gemini-autonomous-developer
-          github_issue_number: ${{ github.event.issue.number }}
+          github_issue_number: \${{ github.event.issue.number }}
           settings: |-
             {
               "model": {
@@ -108,7 +108,7 @@ jobs:
                     "search_pull_requests"
                   ],
                   "env": {
-                    "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
+                    "GITHUB_PERSONAL_ACCESS_TOKEN": "\${GITHUB_TOKEN}"
                   }
                 }
               },
@@ -141,18 +141,18 @@ jobs:
         if: always()
         uses: actions/github-script@v7
         env:
-          GEMINI_OUTCOME: ${{ steps.gemini.outcome }}
+          GEMINI_OUTCOME: \${{ steps.gemini.outcome }}
         with:
           script: |
             const outcome = process.env.GEMINI_OUTCOME || 'not_started';
             const commentId = context.payload.comment.id;
-            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const runUrl = \`\${context.serverUrl}/\${context.repo.owner}/\${context.repo.repo}/actions/runs/\${context.runId}\`;
             const status = outcome === 'success'
               ? '✅ **La ejecución de Gemini terminó sin error técnico.**'
               : outcome === 'failure'
                 ? '❌ **La ejecución de Gemini falló.** La petición no debe considerarse completada.'
-                : `⚠️ **La ejecución terminó con estado: ${outcome}.**`;
+                : \`⚠️ **La ejecución terminó con estado: \${outcome}.**\`;
             await github.rest.issues.createComment({
               ...context.issue,
-              body: `${status}\\n\\n- Comentario solicitado: #${commentId}\\n- Resultado técnico: ${outcome}\\n- [Abrir logs y pasos de esta ejecución](${runUrl})\\n\\n**Importante:** este estado solo describe la ejecución de Actions. Para confirmar el trabajo, comprueba el informe de Gemini y el Pull Request enlazado; si no hay informe o PR, la tarea sigue sin estar verificada.`
+              body: \`\${status}\\n\\n- Comentario solicitado: #\${commentId}\\n- Resultado técnico: \${outcome}\\n- [Abrir logs y pasos de esta ejecución](\${runUrl})\\n\\n**Importante:** este estado solo describe la ejecución de Actions. Para confirmar el trabajo, comprueba el informe de Gemini y el Pull Request enlazado; si no hay informe o PR, la tarea sigue sin estar verificada.\`
             });
