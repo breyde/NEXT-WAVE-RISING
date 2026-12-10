@@ -14,6 +14,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 
 class MainActivity : ComponentActivity() {
@@ -21,6 +22,18 @@ class MainActivity : ComponentActivity() {
     private var uploadCallback: ValueCallback<Array<Uri>>? = null
     private var cameraOutputUri: Uri? = null
     private val fileRequestCode = 4107
+
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            launchCameraCapture()
+        } else {
+            Toast.makeText(this, "Permiso de cámara denegado. Puedes elegir una foto de la galería.", Toast.LENGTH_LONG).show()
+            uploadCallback?.onReceiveValue(null)
+            uploadCallback = null
+        }
+    }
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,7 +74,7 @@ class MainActivity : ComponentActivity() {
                         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                             launchCameraCapture()
                         } else {
-                            requestPermissions(arrayOf(Manifest.permission.CAMERA), 4108)
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                         }
                     } else {
                         launchGallery(fileChooserParams)
@@ -82,48 +95,40 @@ class MainActivity : ComponentActivity() {
     private fun launchCameraCapture() {
         try {
             val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, "DIANA_${System.currentTimeMillis()}.jpg")
+                put(MediaStore.Images.Media.DISPLAY_NAME, "DIANA_PARTICIPANTE_${System.currentTimeMillis()}.jpg")
                 put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
             }
             cameraOutputUri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            val output = cameraOutputUri ?: throw IllegalStateException("No se pudo crear el archivo de foto")
             val camera = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-                putExtra(MediaStore.EXTRA_OUTPUT, cameraOutputUri)
+                putExtra(MediaStore.EXTRA_OUTPUT, output)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                clipData = android.content.ClipData.newRawUri("foto participante", output)
             }
             if (camera.resolveActivity(packageManager) != null) {
                 startActivityForResult(camera, fileRequestCode)
             } else {
+                contentResolver.delete(output, null, null)
+                cameraOutputUri = null
                 Toast.makeText(this, "No se encontró una aplicación de cámara", Toast.LENGTH_LONG).show()
                 uploadCallback?.onReceiveValue(null)
                 uploadCallback = null
             }
         } catch (_: Exception) {
+            cameraOutputUri?.let { contentResolver.delete(it, null, null) }
+            cameraOutputUri = null
             uploadCallback?.onReceiveValue(null)
             uploadCallback = null
-            cameraOutputUri = null
         }
     }
 
-    @Deprecated("Deprecated in Android")
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 4108) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                launchCameraCapture()
-            } else {
-                Toast.makeText(this, "Permiso de cámara denegado. Puedes elegir una foto de la galería.", Toast.LENGTH_LONG).show()
-                uploadCallback?.onReceiveValue(null)
-                uploadCallback = null
-            }
-        }
-    }
-
+    @Suppress("DEPRECATION")
     private fun launchGallery(params: WebChromeClient.FileChooserParams?) {
         val intent = params?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
             type = "image/*"
             addCategory(Intent.CATEGORY_OPENABLE)
         }
-        startActivityForResult(Intent.createChooser(intent, "Selecciona la foto de la diana"), fileRequestCode)
+        startActivityForResult(Intent.createChooser(intent, "Selecciona la foto del participante"), fileRequestCode)
     }
 
     @Deprecated("Deprecated in Android, retained for WebView file chooser compatibility")
