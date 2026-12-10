@@ -74,7 +74,7 @@ jobs:
             {
               "model": {
                 "name": "gemini-3.5-flash-lite",
-                "maxSessionTurns": 12
+                "maxSessionTurns": 35
               },
               "billing": {
                 "overageStrategy": "never"
@@ -87,14 +87,14 @@ jobs:
             }
           prompt: |-
             Read .gemini/request-context.json and GEMINI.md (if present) once. Execute only the requested task in the local workspace.
-            Keep context minimal: inspect only the exact files needed, never scan the whole repository, never read large unrelated files, and do not repeat successful reads or commands.
+            Work in short, explicit phases. First map only top-level project folders and workflow/build manifests; then inspect each relevant project independently. Keep context minimal: never dump the whole repository or large unrelated files, and do not repeat successful reads or commands. After each phase, append concrete findings to .gemini/progress.md so partial work is preserved.
             Use local file tools, git, and the GitHub CLI (gh). The CLI is authenticated through GH_TOKEN. Do not use Docker or MCP servers.
             The request context contains comment_id. Use it as TASK_ID.
             Make all requested changes on a new branch named gemini/task-${{ github.event.comment.id }}; never commit task changes directly to main.
             If you make code changes, commit them, push the branch, and create a pull request targeting main. The PR title MUST include [TASK-${{ github.event.comment.id }}], and the PR body MUST include the same marker, a concise summary, tests, and any blockers. Do not claim completion unless the PR URL is returned by gh.
             If no code change is necessary, explain why in the issue comment and do not create an empty PR.
             Before finishing, create gemini-artifacts/resultado-gemini.md with the complete useful result in Spanish. For reviews, list the files actually inspected, findings with file paths, exact proposed edits (or state clearly that no edits are needed), tests/checks actually run, PR URL if created, and blockers. Never claim to have inspected files you did not open. Do not leave the report empty. Also post a concise summary comment on the triggering issue using gh issue comment, linking the report artifact only if its URL is known. Include TASK_ID, changed files, tests, PR URL (if created), and blockers.
-            Use only the configured Gemini 3.5 Flash Lite model. Do not switch models or use subagents. If quota is exhausted, stop and report the limitation.
+            Use only the configured Gemini 3.5 Flash Lite model. Do not switch models or use subagents. If an API request returns HTTP 503 or 429, retry at most 3 times with delays of 10, 20, and 40 seconds; if still unavailable, stop and report the limitation without claiming success. For shell searches, use ripgrep-compatible patterns; do not use inline regex flags such as (?i) or unsupported lookarounds. Use rg -i for case-insensitive searches. If a search command fails, simplify the pattern and retry once.
 
       - name: Prepare Gemini report
         if: always()
@@ -108,6 +108,30 @@ jobs:
           Consulta los registros de Actions para diagnosticar por qué Gemini no guardó el resultado.
           EOF
           fi
+
+      - name: Validate Gemini report
+        id: validate_report
+        if: always()
+        run: |
+          set -euo pipefail
+          report="gemini-artifacts/resultado-gemini.md"
+          if [ ! -s "$report" ]; then
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+            echo "El informe no existe o está vacío."
+            exit 1
+          fi
+          if grep -q "No se generó un informe de texto" "$report"; then
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+            echo "Solo existe el aviso de fallo; no es un informe real."
+            exit 1
+          fi
+          if [ "$(wc -c < "$report")" -lt 250 ]; then
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+            echo "El informe es demasiado corto para considerarse resultado."
+            exit 1
+          fi
+          echo "valid=true" >> "$GITHUB_OUTPUT"
+          echo "Informe real validado."
 
       - name: Upload Gemini report
         if: always()
@@ -141,6 +165,7 @@ jobs:
         env:
           GEMINI_OUTCOME: ${{ steps.gemini.outcome }}
           VERIFY_OUTCOME: ${{ steps.verify_pr.outcome }}
+          REPORT_OUTCOME: ${{ steps.validate_report.outcome }}
           PR_COUNT: ${{ steps.verify_pr.outputs.count }}
           GEMINI_RESPONSE: ${{ steps.gemini.outputs.gemini_response }}
           GEMINI_ERRORS: ${{ steps.gemini.outputs.gemini_errors }}
@@ -148,6 +173,7 @@ jobs:
           script: |
             const outcome = process.env.GEMINI_OUTCOME || 'not_started';
             const verification = process.env.VERIFY_OUTCOME || 'not_run';
+            const reportOutcome = process.env.REPORT_OUTCOME || 'not_run';
             const prCount = Number(process.env.PR_COUNT || '0');
             const geminiResponse = (process.env.GEMINI_RESPONSE || '').trim().slice(0, 12000);
             const geminiErrors = (process.env.GEMINI_ERRORS || '').trim().slice(0, 5000);
@@ -155,8 +181,8 @@ jobs:
             const issue_number = context.payload.issue.number;
             const runUrl = context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId;
             let status;
-            if (outcome !== 'success') {
-              status = '❌ **Gemini falló. La petición no está completada.**';
+            if (outcome !== 'success' || reportOutcome !== 'success') {
+              status = '❌ **La petición no está completada.** Gemini: ' + outcome + '; informe validado: ' + reportOutcome + '.';
             } else if (prCount > 0) {
               status = '✅ **Gemini creó y se verificó el Pull Request.**';
             } else {
@@ -166,5 +192,5 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number,
-              body: status + '\n\n- Comentario solicitado: #' + commentId + '\n- Resultado Gemini: ' + outcome + '\n- Pull Requests encontrados: ' + prCount + '\n- [Abrir logs y pasos de esta ejecución](' + runUrl + ')' + (geminiResponse ? '\n\n### Resultado de Gemini\n\n' + geminiResponse : '\n\n_No se recibió texto de respuesta de Gemini en la salida de la acción._')
+              body: status + '\n\n- Comentario solicitado: #' + commentId + '\n- Resultado Gemini: ' + outcome + '\n- Informe real validado: ' + (reportOutcome === 'success' ? 'sí' : 'no') + '\n- Pull Requests encontrados: ' + prCount + '\n- [Abrir logs y pasos de esta ejecución](' + runUrl + ')' + (geminiResponse ? '\n\n### Resultado de Gemini\n\n' + geminiResponse : '\n\n_No se recibió texto de respuesta de Gemini en la salida de la acción._')
             });
