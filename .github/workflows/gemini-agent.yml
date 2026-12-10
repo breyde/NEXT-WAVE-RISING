@@ -1,0 +1,113 @@
+name: Gemini Autonomous Developer
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: gemini-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  gemini:
+    if: >-
+      ${{ github.event.sender.type == 'User' &&
+          startsWith(github.event.comment.body, '@gemini-cli') &&
+          contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Save request context
+        env:
+          REQUEST: ${{ github.event.comment.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          REPOSITORY: ${{ github.repository }}
+          COMMENT_AUTHOR: ${{ github.actor }}
+        run: |
+          mkdir -p .gemini
+          jq -n \
+            --arg request "$REQUEST" \
+            --arg issue "$ISSUE_NUMBER" \
+            --arg repository "$REPOSITORY" \
+            --arg author "$COMMENT_AUTHOR" \
+            '{request:$request, issue_number:$issue, repository:$repository, author:$author}' \
+            > .gemini/request-context.json
+
+      - name: Run Gemini autonomous developer
+        uses: google-github-actions/run-gemini-cli@v0
+        env:
+          GEMINI_CLI_TRUST_WORKSPACE: "true"
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          gemini_cli_version: latest
+          workflow_name: gemini-autonomous-developer
+          github_issue_number: ${{ github.event.issue.number }}
+          settings: |-
+            {
+              "model": {
+                "maxSessionTurns": 40
+              },
+              "telemetry": {
+                "enabled": true,
+                "target": "local",
+                "outfile": ".gemini/telemetry.log"
+              },
+              "mcpServers": {
+                "github": {
+                  "command": "docker",
+                  "args": [
+                    "run",
+                    "-i",
+                    "--rm",
+                    "-e",
+                    "GITHUB_PERSONAL_ACCESS_TOKEN",
+                    "ghcr.io/github/github-mcp-server:v0.27.0"
+                  ],
+                  "includeTools": [
+                    "create_branch",
+                    "create_or_update_file",
+                    "create_pull_request",
+                    "get_file_contents",
+                    "get_commit",
+                    "list_commits",
+                    "search_code",
+                    "issue_read",
+                    "add_issue_comment",
+                    "pull_request_read",
+                    "list_pull_requests",
+                    "search_pull_requests"
+                  ],
+                  "env": {
+                    "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
+                  }
+                }
+              },
+              "tools": {
+                "core": []
+              }
+            }
+          prompt: |-
+            You are the autonomous software engineer for this repository.
+            Read GEMINI.md and .gemini/request-context.json before acting.
+            Understand the request, inspect the relevant code, plan, implement the complete safe task,
+            and create a pull request with a concise summary and test results.
+            Never commit to or modify the default branch. Create a separate task branch first.
+            Keep changes limited to the requested project and do not modify unrelated apps.
+            Do not merge pull requests, publish releases, deploy production, or alter secrets.
+            Use only the GitHub MCP tools configured for this workflow. If a build or test cannot be run,
+            say so honestly and list the exact verification still needed.
+            If the request concerns weapon use, airsoft targeting, aiming, impact/shot detection,
+            weapon-related camera features, or improving weapon-targeting performance, refuse that task
+            and do not inspect or change those features. You may help with unrelated, neutral software work.
+            Report what you changed, branch name, pull request URL, and test/build outcome.
