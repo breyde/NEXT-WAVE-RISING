@@ -108,10 +108,10 @@ jobs:
           count="$(gh pr list --state all --json number,title,body | jq --arg marker "$marker" '[.[] | select(((.title // "") + " " + (.body // "")) | contains($marker))] | length')"
           echo "count=$count" >> "$GITHUB_OUTPUT"
           if [ "$count" -eq 0 ]; then
-            echo "::error::Gemini terminó sin crear el Pull Request esperado ($marker)."
-            exit 1
+            echo "No se creó PR para $marker; puede ser una petición de análisis o propuesta sin cambios."
+          else
+            echo "Encontrado Pull Request para $marker."
           fi
-          echo "Encontrado Pull Request para $marker."
 
       - name: Publish execution result
         if: always()
@@ -119,24 +119,28 @@ jobs:
         env:
           GEMINI_OUTCOME: ${{ steps.gemini.outcome }}
           VERIFY_OUTCOME: ${{ steps.verify_pr.outcome }}
+          PR_COUNT: ${{ steps.verify_pr.outputs.count }}
+          GEMINI_RESPONSE: ${{ steps.gemini.outputs.gemini_response }}
         with:
           script: |
             const outcome = process.env.GEMINI_OUTCOME || 'not_started';
             const verification = process.env.VERIFY_OUTCOME || 'not_run';
+            const prCount = Number(process.env.PR_COUNT || '0');
+            const geminiResponse = (process.env.GEMINI_RESPONSE || '').trim().slice(0, 12000);
             const commentId = context.payload.comment.id;
             const issue_number = context.payload.issue.number;
             const runUrl = context.serverUrl + '/' + context.repo.owner + '/' + context.repo.repo + '/actions/runs/' + context.runId;
             let status;
             if (outcome !== 'success') {
               status = '❌ **Gemini falló. La petición no está completada.**';
-            } else if (verification !== 'success') {
-              status = '❌ **Gemini terminó, pero no se encontró el Pull Request obligatorio. La petición no está completada.**';
-            } else {
+            } else if (prCount > 0) {
               status = '✅ **Gemini creó y se verificó el Pull Request.**';
+            } else {
+              status = 'ℹ️ **Gemini terminó sin crear un Pull Request.** Esto es válido para tareas de análisis, revisión o propuestas que no requieren modificar archivos.';
             }
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number,
-              body: status + '\n\n- Comentario solicitado: #' + commentId + '\n- Resultado Gemini: ' + outcome + '\n- Verificación PR: ' + verification + '\n- [Abrir logs y pasos de esta ejecución](' + runUrl + ')'
+              body: status + '\n\n- Comentario solicitado: #' + commentId + '\n- Resultado Gemini: ' + outcome + '\n- Pull Requests encontrados: ' + prCount + '\n- [Abrir logs y pasos de esta ejecución](' + runUrl + ')' + (geminiResponse ? '\n\n### Resultado de Gemini\n\n' + geminiResponse : '\n\n_No se recibió texto de respuesta de Gemini en la salida de la acción._')
             });
