@@ -105,7 +105,7 @@ jobs:
         run: |
           set -euo pipefail
           marker="[TASK-$TASK_ID]"
-          count="$(gh pr list --state all --json number,title,body --jq --arg marker "$marker" '[.[] | select(((.title // "") + " " + (.body // "")) | contains($marker))] | length')"
+          count="$(gh pr list --state all --json number,title,body | jq --arg marker "$marker" '[.[] | select(((.title // "") + " " + (.body // "")) | contains($marker))] | length')"
           echo "count=$count" >> "$GITHUB_OUTPUT"
           if [ "$count" -eq 0 ]; then
             echo "::error::Gemini terminó sin crear el Pull Request esperado ($marker)."
