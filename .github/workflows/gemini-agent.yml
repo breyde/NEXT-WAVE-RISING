@@ -1,5 +1,7 @@
 name: Gemini Autonomous Developer
 
+run-name: "Gemini · issue #${{ github.event.issue.number }} · comment ${{ github.event.comment.id }}"
+
 on:
   issue_comment:
     types: [created]
@@ -8,6 +10,9 @@ permissions:
   contents: write
   issues: write
   pull-requests: write
+  actions: write
+  checks: write
+  statuses: write
 
 concurrency:
   group: gemini-${{ github.event.issue.number }}
@@ -20,17 +25,19 @@ jobs:
           startsWith(github.event.comment.body, '@gemini-cli') &&
           contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          fetch-depth: 0
 
       - name: Save request context
         env:
           REQUEST: ${{ github.event.comment.body }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          COMMENT_URL: ${{ github.event.comment.html_url }}
           REPOSITORY: ${{ github.repository }}
           COMMENT_AUTHOR: ${{ github.actor }}
         run: |
@@ -38,12 +45,27 @@ jobs:
           jq -n \
             --arg request "$REQUEST" \
             --arg issue "$ISSUE_NUMBER" \
+            --arg comment_id "$COMMENT_ID" \
+            --arg comment_url "$COMMENT_URL" \
             --arg repository "$REPOSITORY" \
             --arg author "$COMMENT_AUTHOR" \
-            '{request:$request, issue_number:$issue, repository:$repository, author:$author}' \
+            '{request:$request, issue_number:$issue, comment_id:$comment_id, comment_url:$comment_url, repository:$repository, author:$author}' \
             > .gemini/request-context.json
 
+      - name: Announce request started
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.issue;
+            const commentId = context.payload.comment.id;
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            await github.rest.issues.createComment({
+              ...issue,
+              body: `⏳ **Gemini ha iniciado esta petición.**\n\n- Comentario procesado: #${commentId}\n- Ejecución: [ver estado en Actions](${runUrl})\n- Resultado final: se publicará aquí al terminar.`
+            });
+
       - name: Run Gemini autonomous developer
+        id: gemini
         uses: google-github-actions/run-gemini-cli@v0
         env:
           GEMINI_CLI_TRUST_WORKSPACE: "true"
@@ -74,40 +96,36 @@ jobs:
                     "GITHUB_PERSONAL_ACCESS_TOKEN",
                     "ghcr.io/github/github-mcp-server:v0.27.0"
                   ],
-                  "includeTools": [
-                    "create_branch",
-                    "create_or_update_file",
-                    "create_pull_request",
-                    "get_file_contents",
-                    "get_commit",
-                    "list_commits",
-                    "search_code",
-                    "issue_read",
-                    "add_issue_comment",
-                    "pull_request_read",
-                    "list_pull_requests",
-                    "search_pull_requests"
-                  ],
                   "env": {
                     "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
                   }
                 }
-              },
-              "tools": {
-                "core": []
               }
             }
           prompt: |-
-            You are the autonomous software engineer for this repository.
-            Read GEMINI.md and .gemini/request-context.json before acting.
-            Understand the request, inspect the relevant code, plan, implement the complete safe task,
-            and create a pull request with a concise summary and test results.
-            Never commit to or modify the default branch. Create a separate task branch first.
-            Keep changes limited to the requested project and do not modify unrelated apps.
-            Do not merge pull requests, publish releases, deploy production, or alter secrets.
-            Use only the GitHub MCP tools configured for this workflow. If a build or test cannot be run,
-            say so honestly and list the exact verification still needed.
-            If the request concerns weapon use, airsoft targeting, aiming, impact/shot detection,
-            weapon-related camera features, or improving weapon-targeting performance, refuse that task
-            and do not inspect or change those features. You may help with unrelated, neutral software work.
-            Report what you changed, branch name, pull request URL, and test/build outcome.
+            You are the autonomous software engineer for this repository with full access to inspect, modify, test, and manage any files, branches, pull requests, and issues requested by the repository owner or collaborators.
+            Read .gemini/request-context.json and GEMINI.md (if present) before acting.
+            Treat the comment_id in request-context.json as the unique task identifier.
+            Understand the full request, inspect the codebase, execute any necessary builds or tests, implement the complete requested changes, and apply them directly to the requested branch or create a pull request as appropriate.
+            Before finishing, ALWAYS add an issue comment to the triggering issue containing:
+            TASK_ID (the triggering comment_id), a concise summary of inspected files, changes made, branch name or PR URL if created, tests run and their outcomes, and any blockers.
+
+      - name: Publish execution result
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          GEMINI_OUTCOME: ${{ steps.gemini.outcome }}
+        with:
+          script: |
+            const outcome = process.env.GEMINI_OUTCOME || 'not_started';
+            const commentId = context.payload.comment.id;
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const status = outcome === 'success'
+              ? '✅ **La ejecución de Gemini terminó sin error técnico.**'
+              : outcome === 'failure'
+                ? '❌ **La ejecución de Gemini falló.** La petición no debe considerarse completada.'
+                : `⚠️ **La ejecución terminó con estado: ${outcome}.**`;
+            await github.rest.issues.createComment({
+              ...context.issue,
+              body: `${status}\n\n- Comentario solicitado: #${commentId}\n- Resultado técnico: ${outcome}\n- [Abrir logs y pasos de esta ejecución](${runUrl})`
+            });
