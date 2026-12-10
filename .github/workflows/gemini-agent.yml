@@ -137,8 +137,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: resultado-gemini-${{ github.event.comment.id }}
-          path: gemini-artifacts/resultado-gemini.md
+          # Nombre ASCII seguro y único; evita caracteres heredados del comentario.
+          name: resultado-gemini-${{ github.run_id }}
+          path: ./gemini-artifacts/resultado-gemini.md
           if-no-files-found: error
           retention-days: 14
 
