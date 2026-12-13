@@ -302,8 +302,10 @@ public class MainActivity extends Activity {
    String stamp=findStringRecursive(a,"timestamp","chargingRemainingTimeLastUpdateDateTime","lastUpdateTime");
    String volts=findStringRecursive(a,"batteryVoltage","voltage"),temp=findStringRecursive(a,"batteryTemperature","temperature");
    String power=findStringRecursive(a,"chargingInstantaneousPower","instantaneousPower","chargingPower","chargePower","powerKw","chargingPowerKw");
-   String mileage=findStringRecursive(cockpitAttrs,"totalMileage","mileage","odometer","totalMileageKm","mileageValue","mileageInKm");\n   if(mileage.isEmpty())mileage=findValueByKeyContains(api.cockpitStatus(),"mileage","odometer");
-   String plate=findStringRecursive(details,"registrationNumber","licensePlate","plateNumber","registration","licensePlateNumber","vehicleRegistration");\n   if(plate.isEmpty())plate=findValueByKeyContains(details,"registration","licenseplate");
+   String mileage=findStringRecursive(cockpitAttrs,"totalMileage","mileage","odometer","totalMileageKm","mileageValue","mileageInKm");
+   if(mileage.isEmpty())mileage=findValueByKeyContains(api.cockpitStatus(),"mileage","odometer");
+   String plate=findStringRecursive(details,"registrationNumber","licensePlate","plateNumber","registration","licensePlateNumber","vehicleRegistration");
+   if(plate.isEmpty())plate=findValueByKeyContains(details,"registration","licenseplate");
    String energy=findStringRecursive(a,"batteryEnergy","remainingEnergy","energyAvailable","batteryAvailableEnergy","batteryRemainingEnergy","availableEnergy");
    double energyKwh=Double.NaN;
    if(!energy.isEmpty()){try{energyKwh=Double.parseDouble(energy.replace(",", "."));}catch(Exception ignored){}}
@@ -333,7 +335,10 @@ public class MainActivity extends Activity {
   }else if(node instanceof JSONArray){JSONArray ar=(JSONArray)node;for(int i=0;i<ar.length();i++){String found=findStringRecursive(ar.opt(i),keys);if(!found.isEmpty())return found;}}
   return "";
  }
- private String findValueByKeyContains(Object node,String... fragments){\n  if(node==null)return "";if(node instanceof JSONObject){JSONObject o=(JSONObject)node;java.util.Iterator<String> it=o.keys();while(it.hasNext()){String k=it.next();Object v=o.opt(k);String norm=k.toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");boolean match=false;for(String f:fragments)if(norm.contains(f.toLowerCase(java.util.Locale.ROOT)))match=true;if(match&&v!=null&&!JSONObject.NULL.equals(v)&&!(v instanceof JSONObject)&&!(v instanceof JSONArray)){String value=String.valueOf(v).trim();if(!value.isEmpty()&&!value.equals("-1"))return value;}}java.util.Iterator<String> it2=o.keys();while(it2.hasNext()){String found=findValueByKeyContains(o.opt(it2.next()),fragments);if(!found.isEmpty())return found;}}else if(node instanceof JSONArray){JSONArray a=(JSONArray)node;for(int i=0;i<a.length();i++){String found=findValueByKeyContains(a.opt(i),fragments);if(!found.isEmpty())return found;}}return "";\n }\n private int findIntRecursive(JSONObject o,String... keys){String v=findStringRecursive(o,keys);try{return (int)Double.parseDouble(v);}catch(Exception e){return -1;}}
+ private String findValueByKeyContains(Object node,String... fragments){
+  if(node==null)return "";if(node instanceof JSONObject){JSONObject o=(JSONObject)node;java.util.Iterator<String> it=o.keys();while(it.hasNext()){String k=it.next();Object v=o.opt(k);String norm=k.toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");boolean match=false;for(String f:fragments)if(norm.contains(f.toLowerCase(java.util.Locale.ROOT)))match=true;if(match&&v!=null&&!JSONObject.NULL.equals(v)&&!(v instanceof JSONObject)&&!(v instanceof JSONArray)){String value=String.valueOf(v).trim();if(!value.isEmpty()&&!value.equals("-1"))return value;}}java.util.Iterator<String> it2=o.keys();while(it2.hasNext()){String found=findValueByKeyContains(o.opt(it2.next()),fragments);if(!found.isEmpty())return found;}}else if(node instanceof JSONArray){JSONArray a=(JSONArray)node;for(int i=0;i<a.length();i++){String found=findValueByKeyContains(a.opt(i),fragments);if(!found.isEmpty())return found;}}return "";
+ }
+ private int findIntRecursive(JSONObject o,String... keys){String v=findStringRecursive(o,keys);try{return (int)Double.parseDouble(v);}catch(Exception e){return -1;}}
  private double findDoubleRecursive(JSONObject o,String... keys){String v=findStringRecursive(o,keys);try{return Double.parseDouble(v);}catch(Exception e){return Double.NaN;}}
 
  private String formatMetric(String value,String suffix){try{double n=Double.parseDouble(value.replace(",", "."));return (n==(long)n?String.format(java.util.Locale.ROOT,"%.0f",n):String.format(java.util.Locale.ROOT,"%.2f",n))+suffix;}catch(Exception e){return value+suffix;}}
