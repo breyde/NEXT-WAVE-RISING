@@ -236,6 +236,7 @@ public class MainActivity extends Activity {
  private void accountPage(LinearLayout body){
   sectionCard(body,"CUENTA MY DACIA","Conexión segura con tu vehículo");
   body.addView(infoCard("Estado",api.isLinked()?"Cuenta vinculada · "+api.vehicle():"Todavía no hay una cuenta vinculada."));
+  LinearLayout identity=card();body.addView(identity);identity.addView(text("IDENTIDAD DEL VEHÍCULO",12,orange,true));identity.addView(text("Nombre visible: "+getVehicleDisplayName(),12,white,true));Button name=secondary("CAMBIAR NOMBRE");identity.addView(name);name.setOnClickListener(v->editVehicleIdentity());identity.addView(text("Matrícula: "+(getVehiclePlate().isEmpty()?"Sin configurar":getVehiclePlate()),12,white,true));Button plate=secondary("EDITAR MATRÍCULA");identity.addView(plate);plate.setOnClickListener(v->editVehiclePlate());
   Button link=primary(api.isLinked()?"VOLVER A VINCULAR":"VINCULAR MY DACIA");body.addView(link);link.setOnClickListener(v->loginDialog());
   body.addView(infoCard("Privacidad","La sesión se guarda cifrada en este dispositivo. La aplicación no muestra la contraseña en la pantalla principal."));
   body.addView(infoCard("Servicios conectados","La disponibilidad de cada dato depende del equipamiento, los permisos de la cuenta y los servicios activos de Dacia."));
