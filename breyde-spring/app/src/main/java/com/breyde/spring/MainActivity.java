@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
  private int currentTab=0;
  private TextView vehicleRawData;
  private LinearLayout vehicleMetrics;
+ private TextView heroRange,heroMileage,heroEnergy,heroPlate;
  private boolean vehicleLoading=false;
 
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);api=new RenaultApi(this);loadScheduleSettings();loadChargeSchedule();render();askNotifications();}
@@ -51,8 +52,12 @@ public class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout content=col();content.setPadding(0,dp(5),0,dp(12));scroll.addView(content);
   LinearLayout hero=col();hero.setGravity(Gravity.CENTER);hero.setPadding(dp(10),dp(7),dp(10),dp(7));hero.setBackground(gradient(new int[]{Color.rgb(27,43,54),Color.rgb(12,19,28)},22));content.addView(hero,new LinearLayout.LayoutParams(-1,dp(258)));
-  ImageView car=new ImageView(this);car.setScaleType(ImageView.ScaleType.FIT_CENTER);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(190));cp.bottomMargin=dp(3);hero.addView(car,cp);loadCarImage(car);
-  vehicleName=text(api.isLinked()?api.vehicle():"Dacia Spring · 2022",15,white,true);vehicleName.setGravity(Gravity.CENTER);hero.addView(vehicleName);
+  ImageView car=new ImageView(this);car.setScaleType(ImageView.ScaleType.FIT_CENTER);car.setBackgroundColor(Color.TRANSPARENT);car.setElevation(0);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(164));cp.bottomMargin=dp(2);hero.addView(car,cp);loadCarImage(car);
+  LinearLayout quick=row();quick.setGravity(Gravity.CENTER);hero.addView(quick,new LinearLayout.LayoutParams(-1,dp(38)));
+  heroRange=text("— km",13,white,true);heroMileage=text("— km",13,white,true);heroEnergy=text("— kWh",13,white,true);
+  quick.addView(metricCell("↯",heroRange),new LinearLayout.LayoutParams(0,-2,1));quick.addView(metricCell("◉",heroMileage),new LinearLayout.LayoutParams(0,-2,1));quick.addView(metricCell("▣",heroEnergy),new LinearLayout.LayoutParams(0,-2,1));
+  vehicleName=text(getVehicleDisplayName(),15,white,true);vehicleName.setGravity(Gravity.CENTER);hero.addView(vehicleName);vehicleName.setOnClickListener(v->editVehicleIdentity());
+  heroPlate=text(getVehiclePlate().isEmpty()?"AÑADIR MATRÍCULA":("MATRÍCULA · "+getVehiclePlate()),9,muted,true);heroPlate.setGravity(Gravity.CENTER);hero.addView(heroPlate);heroPlate.setOnClickListener(v->editVehiclePlate());
   status=text(api.isLinked()?"Conexión guardada en este dispositivo":"Vincula tu cuenta My Dacia",10,muted,false);status.setGravity(Gravity.CENTER);hero.addView(status);
   if(!api.isLinked()){TextView connect=text("VINCULAR MI DACIA  +",10,orange,true);hero.addView(connect);connect.setOnClickListener(v->loginDialog());}
   gapIn(content,8);
@@ -255,6 +260,11 @@ public class MainActivity extends Activity {
   @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);float w=getWidth(),h=getHeight(),left=w*.16f,top=h*.13f,right=w*.84f,bottom=h*.91f;float capW=w*.30f,capH=h*.10f;paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(Color.rgb(205,216,225));canvas.drawRoundRect(w*.35f,top-capH,right-capW*.3f,top+dp(2),dp(3),dp(3),paint);paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(Color.rgb(205,216,225));canvas.drawRoundRect(left,top,right,bottom,dp(5),dp(5),paint);if(level>=0){int color=level<20?Color.rgb(239,75,75):(level<50?Color.rgb(244,174,55):Color.rgb(65,210,139));paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(color);float innerTop=top+dp(4),innerBottom=bottom-dp(4);float available=innerBottom-innerTop;float fill=available*Math.max(0,Math.min(100,level))/100f;canvas.drawRoundRect(left+dp(4),innerBottom-fill,right-dp(4),innerBottom,dp(2),dp(2),paint);}}
  }
  private LinearLayout card(){LinearLayout l=col();l.setPadding(dp(16),dp(15),dp(16),dp(15));l.setBackground(gradient(new int[]{panel,Color.rgb(22,30,40)},18));return l;}
+ private LinearLayout metricCell(String icon,TextView value){LinearLayout cell=col();cell.setGravity(Gravity.CENTER);TextView symbol=text(icon,12,orange,true);cell.addView(symbol);cell.addView(value);return cell;}
+ private String getVehicleDisplayName(){return getSharedPreferences("vehicle_identity",MODE_PRIVATE).getString("display_name","ROMI");}
+ private String getVehiclePlate(){return getSharedPreferences("vehicle_identity",MODE_PRIVATE).getString("plate","");}
+ private void editVehicleIdentity(){EditText input=edit("Nombre del vehículo");input.setText(getVehicleDisplayName());new AlertDialog.Builder(this).setTitle("Nombre del vehículo").setMessage("Este nombre solo se mostrará en BREYDE SPRING.").setView(input).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{String name=input.getText().toString().trim();if(name.isEmpty()){toast("Escribe un nombre.");return;}getSharedPreferences("vehicle_identity",MODE_PRIVATE).edit().putString("display_name",name).apply();if(vehicleName!=null)vehicleName.setText(name);}).show();}
+ private void editVehiclePlate(){EditText input=edit("Matrícula del vehículo");input.setText(getVehiclePlate());input.setInputType(0x00000001|0x00001000);new AlertDialog.Builder(this).setTitle("Matrícula").setMessage("Introduce la matrícula tal como aparece en el coche.").setView(input).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{String plate=input.getText().toString().trim().toUpperCase(java.util.Locale.ROOT);getSharedPreferences("vehicle_identity",MODE_PRIVATE).edit().putString("plate",plate).apply();if(heroPlate!=null)heroPlate.setText(plate.isEmpty()?"AÑADIR MATRÍCULA":"MATRÍCULA · "+plate);}).show();}
  private void loadCarImage(ImageView target){
   io.execute(()->{try{
    java.net.URL u=new java.net.URL("https://1.bp.blogspot.com/-rzg-k1rNd24/YYhwvlL26VI/AAAAAAAAev0/f9SsewGwXKEtizA1PnEHRL-7Gb4BkNZ1ACLcBGAsYHQ/s1061/dacia-spring-noir-magma.jpg");
@@ -274,9 +284,10 @@ public class MainActivity extends Activity {
   if(batteryUpdated!=null)batteryUpdated.setText("Consultando datos reales de Dacia…");
   io.execute(()->{try{
    JSONObject response=api.batteryStatus();JSONObject data=response.optJSONObject("data");JSONObject a=data==null?response:data.optJSONObject("attributes");if(a==null)a=response.optJSONObject("attributes");if(a==null)throw new Exception("Dacia devolvió una respuesta sin atributos de batería.");
+   JSONObject cockpitAttrs=null;try{JSONObject cockpit=api.cockpitStatus();cockpitAttrs=nestedAttributes(cockpit);}catch(Exception ignored){}
    int level=firstInt(a,"batteryLevel");
    int range=firstInt(a,"batteryAutonomy");
-   int remaining=firstInt(a,"chargingRemainingTime");
+   int remaining=firstInt(a,"chargingRemainingTime","chargingRemainingTimeEstimated","estimatedChargingTime","remainingChargingTime","timeToFullCharge");
    int plug=firstInt(a,"plugStatus");
    double charging=firstDouble(a,"chargingStatus");
    String stamp=firstString(a,"timestamp","chargingRemainingTimeLastUpdateDateTime");
@@ -289,13 +300,17 @@ public class MainActivity extends Activity {
    final boolean connected=plug==1||plug==3;
    final boolean chargingNow=connected&&charging==1.0;
    String volts=firstString(a,"batteryVoltage","voltage");String temp=firstString(a,"batteryTemperature","temperature");String power=firstString(a,"chargingInstantaneousPower","instantaneousPower");
+   String mileage=cockpitAttrs==null?"":firstString(cockpitAttrs,"totalMileage","mileage","odometer","totalMileageKm");
+   String energy=firstString(a,"batteryEnergy","remainingEnergy","energyAvailable","batteryAvailableEnergy","batteryRemainingEnergy","availableEnergy");
    final String tech="Cable: "+(plug==0?"Desconectado":(connected?"Conectado":"Estado intermedio ("+plug+")"))+" · chargingStatus: "+charging+"\nVoltaje: "+(volts.isEmpty()?"No facilitado":volts+" V")+" · Temperatura: "+(temp.isEmpty()?"No facilitada":temp)+" · Potencia: "+(power.isEmpty()?"No facilitada":power);
    runOnUiThread(()->{
-    if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Calculando…":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));if(batteryTechnical!=null)batteryTechnical.setText(tech);}
+    if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible en Dacia");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Tiempo no facilitado por Dacia":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));if(batteryTechnical!=null)batteryTechnical.setText(tech);}
+    if(heroRange!=null)heroRange.setText(range>=0?range+" km":"— km");if(heroMileage!=null)heroMileage.setText(mileage.isEmpty()?"— km":formatMetric(mileage," km"));if(heroEnergy!=null)heroEnergy.setText(energy.isEmpty()?"— kWh":formatMetric(energy," kWh"));
     refreshing=false;
    });
   }catch(Exception e){runOnUiThread(()->{if(batteryUpdated!=null)batteryUpdated.setText("No se pudieron consultar los datos: "+(e.getMessage()==null?"error de conexión":e.getMessage()));refreshing=false;});}});
  }
+ private String formatMetric(String value,String suffix){try{double n=Double.parseDouble(value.replace(",", "."));return (n==(long)n?String.format(java.util.Locale.ROOT,"%.0f",n):String.format(java.util.Locale.ROOT,"%.2f",n))+suffix;}catch(Exception e){return value+suffix;}}
  private double firstDouble(JSONObject j,String... keys){for(String k:keys){Object v=j.opt(k);if(v instanceof Number)return ((Number)v).doubleValue();if(v instanceof String)try{return Double.parseDouble((String)v);}catch(Exception ignored){}}return Double.NaN;}
  private int firstInt(JSONObject j,String... keys){for(String k:keys){Object v=j.opt(k);if(v instanceof Number)return ((Number)v).intValue();if(v instanceof String)try{return (int)Double.parseDouble((String)v);}catch(Exception ignored){}}return -1;}
  private String firstString(JSONObject j,String... keys){for(String k:keys){Object v=j.opt(k);if(v!=null&&!JSONObject.NULL.equals(v)){String s=String.valueOf(v);if(!s.isEmpty()&&!s.equals("-1"))return s;}}return "";}
