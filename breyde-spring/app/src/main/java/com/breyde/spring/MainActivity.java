@@ -11,7 +11,8 @@ import android.widget.*;
 import android.net.Uri;
 import android.provider.Settings;
 import java.util.concurrent.*;
-import org.json.JSONObject;\nimport org.json.JSONArray;
+import org.json.JSONObject;
+import org.json.JSONArray;
 
 public class MainActivity extends Activity {
  private final int bg=Color.rgb(12,17,25), panel=Color.rgb(25,34,45), panel2=Color.rgb(34,44,57), orange=Color.rgb(255,112,32), white=Color.WHITE, muted=Color.rgb(158,172,188), green=Color.rgb(65,210,139);
@@ -68,7 +69,8 @@ public class MainActivity extends Activity {
   TextView snow=text("❄",23,Color.rgb(130,190,235),true);snow.setPadding(dp(8),dp(3),dp(8),dp(3));snow.setBackground(solid(panel2,10));ch.addView(snow);
   LinearLayout ct=col();ct.setPadding(dp(10),0,0,0);ch.addView(ct);ct.addView(text("CLIMATIZACIÓN",15,white,true));ct.addView(text("Control remoto del habitáculo",11,muted,false));
   climateStatus=text("Estado actual: consulta pendiente",10,muted,false);climate.addView(climateStatus);
-  Button homeTemp=secondary("TEMPERATURA OBJETIVO · "+targetTemperature+" °C");homeTemp.setTextSize(10);climate.addView(homeTemp);homeTemp.setOnClickListener(v->temperatureDialog());\n  LinearLayout ca=row();LinearLayout.LayoutParams cap=new LinearLayout.LayoutParams(-1,dp(44));cap.topMargin=dp(4);climate.addView(ca,cap);
+  Button homeTemp=secondary("TEMPERATURA OBJETIVO · "+targetTemperature+" °C");homeTemp.setTextSize(10);climate.addView(homeTemp);homeTemp.setOnClickListener(v->temperatureDialog());
+  LinearLayout ca=row();LinearLayout.LayoutParams cap=new LinearLayout.LayoutParams(-1,dp(44));cap.topMargin=dp(4);climate.addView(ca,cap);
   Button start=primary("ENCENDER CLIMATIZACIÓN");start.setTextSize(10);start.setPadding(0,0,0,0);start.setLayoutParams(new LinearLayout.LayoutParams(0,dp(44),1));ca.addView(start);start.setOnClickListener(v->confirmAction(true));
   Button stop=secondary("DETENER CLIMATIZACIÓN");stop.setTextSize(10);stop.setPadding(0,0,0,0);LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(0,dp(44),1);slp.leftMargin=dp(7);stop.setLayoutParams(slp);ca.addView(stop);stop.setOnClickListener(v->confirmAction(false));
   gapIn(content,8);
@@ -108,7 +110,8 @@ public class MainActivity extends Activity {
   else if(currentTab==2)climatePage(body);
   else if(currentTab==3)vehiclePage(body);
   else if(currentTab==4)mediaPage(body);
-  else if(currentTab==5)accountPage(body);\n  else if(currentTab==6)historyPage(body);
+  else if(currentTab==5)accountPage(body);
+  else if(currentTab==6)historyPage(body);
   addNav();
  }
  private void energyPage(LinearLayout body){
@@ -217,7 +220,9 @@ public class MainActivity extends Activity {
  }
  private void settingsDialog(){
   if(!api.isLinked()){loginDialog();return;}
-  new AlertDialog.Builder(this).setTitle("Cuenta y vehículo").setMessage(api.vehicle()+"\n\nLa sesión está guardada de forma cifrada en este dispositivo.").setPositiveButton("Volver a vincular",(d,w)->loginDialog()).setNegativeButton("Cerrar",null).show();
+  new AlertDialog.Builder(this).setTitle("Cuenta y vehículo").setMessage(api.vehicle()+"
+
+La sesión está guardada de forma cifrada en este dispositivo.").setPositiveButton("Volver a vincular",(d,w)->loginDialog()).setNegativeButton("Cerrar",null).show();
  }
  private void confirmAction(boolean start){
   if(!api.isLinked()){loginDialog();return;}
