@@ -21,7 +21,7 @@ public class MainActivity extends Activity {
  private final boolean[] days={false,true,true,true,true,true,false};
  private int hour=8,minute=0,targetTemperature=20;
  private LinearLayout root;
- private TextView status,vehicleName,linkState,batteryValue,batteryRange,batteryCharge,batteryTime,batteryUpdated,climateStatus;
+ private TextView status,vehicleName,linkState,batteryValue,batteryRange,batteryCharge,batteryTime,batteryUpdated,climateStatus,batteryTechnical;
  private BatteryRing batteryProgress;
  private BatteryGlyph batteryGlyph;
  private final boolean[] chargeDays={false,true,true,true,true,true,false};
@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
  private void renderHome(){
   getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
   getWindow().getDecorView().setSystemUiVisibility(0);
-  root=col();root.setPadding(dp(14),dp(7),dp(14),dp(8));root.setBackgroundColor(bg);setContentView(root);
+  root=col();root.setPadding(dp(14),dp(7),dp(14),dp(8));root.setBackgroundColor(bg);root.setFitsSystemWindows(true);root.setOnApplyWindowInsetsListener((v,insets)->{int b=insets.getSystemWindowInsetBottom();v.setPadding(v.getPaddingLeft(),v.getPaddingTop(),v.getPaddingRight(),dp(8)+b);return insets;});setContentView(root);
   LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);root.addView(header,new LinearLayout.LayoutParams(-1,dp(45)));
   LinearLayout labels=col();header.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
   labels.addView(text("MI DACIA",10,muted,true));labels.addView(text("SPRING ELÉCTRICO",21,white,true));
@@ -284,9 +284,9 @@ public class MainActivity extends Activity {
    else if(charging==0.0)state="CONECTADO · SIN CARGA";
    else if(charging==-1.0)state="ERROR DE CARGA";
    else state="ESTADO NO RECONOCIDO ("+charging+")";
-   final boolean chargingNow=plug==1&&charging==1.0;
+   final boolean connected=plug==1||plug==3;\n   final boolean chargingNow=connected&&charging==1.0;\n   String volts=firstString(a,"batteryVoltage","voltage");String temp=firstString(a,"batteryTemperature","temperature");String power=firstString(a,"chargingInstantaneousPower","instantaneousPower");\n   final String tech="Cable: "+(plug==0?"Desconectado":(connected?"Conectado":"Estado intermedio ("+plug+")"))+" · chargingStatus: "+charging+"\\nVoltaje: "+(volts.isEmpty()?"No facilitado":volts+" V")+" · Temperatura: "+(temp.isEmpty()?"No facilitada":temp)+" · Potencia: "+(power.isEmpty()?"No facilitada":power);
    runOnUiThread(()->{
-    if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Calculando…":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));}
+    if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Calculando…":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));if(batteryTechnical!=null)batteryTechnical.setText(tech);}
     refreshing=false;
    });
   }catch(Exception e){runOnUiThread(()->{if(batteryUpdated!=null)batteryUpdated.setText("No se pudieron consultar los datos: "+(e.getMessage()==null?"error de conexión":e.getMessage()));refreshing=false;});}});
