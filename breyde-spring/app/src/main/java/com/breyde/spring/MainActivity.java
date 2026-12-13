@@ -54,7 +54,7 @@ public class MainActivity extends Activity {
   gapIn(battery,10);
   LinearLayout batteryMain=row();batteryMain.setGravity(Gravity.CENTER_VERTICAL);battery.addView(batteryMain);
   FrameLayout ring=new FrameLayout(this);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(104),dp(104));rp.rightMargin=dp(16);batteryMain.addView(ring,rp);
-  batteryProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);batteryProgress.setMax(100);batteryProgress.setProgress(0);batteryProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(green));batteryProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(52,68,79)));batteryProgress.setRotation(-90);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(94),dp(94),Gravity.CENTER);ring.addView(batteryProgress,bp);
+  batteryProgress=new BatteryRing(this);FrameLayout.LayoutParams bp=new FrameLayout.LayoutParams(dp(94),dp(94),Gravity.CENTER);ring.addView(batteryProgress,bp);
   TextView batteryIcon=text("▣",35,green,true);batteryIcon.setGravity(Gravity.CENTER);ring.addView(batteryIcon,new FrameLayout.LayoutParams(-1,-1));
   LinearLayout batteryInfo=col();batteryMain.addView(batteryInfo,new LinearLayout.LayoutParams(0,-2,1));
   batteryValue=text("— %",36,white,true);batteryInfo.addView(batteryValue);
