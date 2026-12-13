@@ -1,0 +1,6 @@
+package com.breyde.spring;
+import android.content.*;import android.app.*;import android.os.*;import androidx.core.app.NotificationCompat;import java.util.concurrent.*;
+public class ChargeReminderReceiver extends BroadcastReceiver {
+ public static final String CHANNEL="breyde_charge_reminders";
+ public void onReceive(Context c,Intent i){PendingResult pending=goAsync();Executors.newSingleThreadExecutor().execute(()->{String msg;try{msg=new RenaultApi(c).chargeStart();HistoryStore.add(c,"PROGRAMACIÓN DE CARGA",msg);}catch(Exception e){msg="Dacia no aceptó la orden de carga: "+e.getMessage();HistoryStore.add(c,"ERROR DE CARGA PROGRAMADA",msg);}try{if(Build.VERSION.SDK_INT>=26){NotificationChannel ch=new NotificationChannel(CHANNEL,"BREYDE SPRING · Carga",NotificationManager.IMPORTANCE_HIGH);((NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE)).createNotificationChannel(ch);}Notification n=new NotificationCompat.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_idle_charging).setContentTitle("BREYDE SPRING · Carga").setContentText(msg).setAutoCancel(true).build();((NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE)).notify((int)(System.currentTimeMillis()&0x7fffffff),n);}finally{pending.finish();ChargeScheduleStore.rescheduleAll(c);}});}
+}
