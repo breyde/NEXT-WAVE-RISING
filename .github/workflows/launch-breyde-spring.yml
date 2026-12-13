@@ -11,6 +11,11 @@ jobs:
   build-spring:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      BREYDE_SPRING_KEYSTORE_BASE64: ${{ secrets.BREYDE_AI_KEYSTORE_BASE64 }}
+      BREYDE_SPRING_STORE_PASSWORD: ${{ secrets.BREYDE_AI_STORE_PASSWORD }}
+      BREYDE_SPRING_KEY_ALIAS: ${{ secrets.BREYDE_AI_KEY_ALIAS }}
+      BREYDE_SPRING_KEY_PASSWORD: ${{ secrets.BREYDE_AI_KEY_PASSWORD }}
     steps:
       - name: Checkout BREYDE SPRING branch only
         uses: actions/checkout@v4
@@ -33,13 +38,20 @@ jobs:
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: "8.9"
-      - name: Compile BREYDE SPRING
+      - name: Prepare permanent signing key
+        if: ${{ env.BREYDE_SPRING_KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_B64: ${{ env.BREYDE_SPRING_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p spring-source/breyde-spring/app/build/keys
+          echo "$KEYSTORE_B64" | base64 --decode > spring-source/breyde-spring/app/build/keys/breyde-spring-release.jks
+      - name: Compile signed BREYDE SPRING
         working-directory: spring-source/breyde-spring
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleRelease
       - name: Verify APK
         run: |
           set -euo pipefail
-          APK="spring-source/breyde-spring/app/build/outputs/apk/debug/app-debug.apk"
+          APK="spring-source/breyde-spring/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "com.breyde.spring"
           mkdir -p release
@@ -48,6 +60,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: breyde-spring-launcher-build
+          name: breyde-spring-1.3.0-launcher-release
           path: release/breyde-spring.apk
           if-no-files-found: error
