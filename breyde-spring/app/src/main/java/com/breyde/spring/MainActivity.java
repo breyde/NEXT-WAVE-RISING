@@ -53,8 +53,9 @@ public class MainActivity extends Activity {
   LinearLayout temp=row();temp.setGravity(Gravity.CENTER_VERTICAL);climate.addView(temp);
   TextView snow=text("❄",30,orange,true);temp.addView(snow);LinearLayout tempText=col();tempText.setPadding(dp(12),0,0,0);temp.addView(tempText,new LinearLayout.LayoutParams(0,-2,1));
   tempText.addView(text("PREACONDICIONAMIENTO",10,muted,true));tempText.addView(text("Calefacción y climatización",16,white,true));
-  Button start=primary("ENCENDER CLIMATIZACIÓN");climate.addView(start);start.setOnClickListener(v->confirmAction(true));
-  Button stop=secondary("DETENER CLIMATIZACIÓN");climate.addView(stop);stop.setOnClickListener(v->confirmAction(false));
+  LinearLayout climateActions=row();climate.addView(climateActions);
+  Button start=primary("ENCENDER");start.setTextSize(12);start.setLayoutParams(new LinearLayout.LayoutParams(0,dp(52),1));climateActions.addView(start);start.setOnClickListener(v->confirmAction(true));
+  Button stop=secondary("DETENER");stop.setTextSize(12);stop.setLayoutParams(new LinearLayout.LayoutParams(0,dp(52),1));LinearLayout.LayoutParams stopParams=(LinearLayout.LayoutParams)stop.getLayoutParams();stopParams.leftMargin=dp(8);stop.setLayoutParams(stopParams);climateActions.addView(stop);stop.setOnClickListener(v->confirmAction(false));
   gap(20);
 
   sectionTitle("PROGRAMACIÓN SEMANAL","Automatiza el encendido a la hora elegida");
