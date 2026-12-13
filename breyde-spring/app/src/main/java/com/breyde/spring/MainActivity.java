@@ -22,13 +22,15 @@ public class MainActivity extends Activity {
  private BatteryRing batteryProgress;
  private RenaultApi api;
  private final ExecutorService io=Executors.newSingleThreadExecutor();
- private boolean refreshing=false;\n private int currentTab=0;
+ private boolean refreshing=false;
+ private int currentTab=0;
 
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);api=new RenaultApi(this);render();askNotifications();}
  @Override protected void onResume(){super.onResume();if(api!=null&&api.isLinked())refreshVehicleData();}
  private void askNotifications(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},8);}
 
- private void render(){if(currentTab==0)renderHome();else renderSection();}\n private void renderHome(){
+ private void render(){if(currentTab==0)renderHome();else renderSection();}
+ private void renderHome(){
   getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
   getWindow().getDecorView().setSystemUiVisibility(0);
   root=col();root.setPadding(dp(14),dp(7),dp(14),dp(5));root.setBackgroundColor(bg);setContentView(root);
@@ -213,7 +215,9 @@ public class MainActivity extends Activity {
  }
  private void settingsDialog(){
   if(!api.isLinked()){loginDialog();return;}
-  new AlertDialog.Builder(this).setTitle("Cuenta y vehículo").setMessage(api.vehicle()+"\n\nLa sesión está guardada de forma cifrada en este dispositivo.").setPositiveButton("Volver a vincular",(d,w)->loginDialog()).setNegativeButton("Cerrar",null).show();
+  new AlertDialog.Builder(this).setTitle("Cuenta y vehículo").setMessage(api.vehicle()+"
+
+La sesión está guardada de forma cifrada en este dispositivo.").setPositiveButton("Volver a vincular",(d,w)->loginDialog()).setNegativeButton("Cerrar",null).show();
  }
  private void confirmAction(boolean start){
   if(!api.isLinked()){loginDialog();return;}
