@@ -113,6 +113,20 @@ public final class RenaultApi {
     ensure();
     return get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/battery-status?country=ES");
   }
+  // Dacia Spring: carga remota mediante el endpoint KCM pause/resume.
+  public String chargeStart() throws Exception {
+    ensure();
+    JSONObject body=new JSONObject().put("data",new JSONObject().put("type","ChargePauseResume").put("attributes",new JSONObject().put("action","resume")));
+    JSONObject result=post(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kcm/v1/vehicles/"+enc(vin)+"/charge/pause-resume?country=ES",body);
+    return "Dacia ha aceptado la orden de reanudar la carga. Respuesta: "+result.toString();
+  }
+  public String chargeStop() throws Exception {
+    ensure();
+    JSONObject body=new JSONObject().put("data",new JSONObject().put("type","ChargePauseResume").put("attributes",new JSONObject().put("action","pause")));
+    JSONObject result=post(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kcm/v1/vehicles/"+enc(vin)+"/charge/pause-resume?country=ES",body);
+    return "Dacia ha aceptado la orden de pausar la carga. Respuesta: "+result.toString();
+  }
+
   public String hvacStart()throws Exception{return hvacStart(20);}
   public String hvacStart(int temperature)throws Exception{
     ensure();if(temperature<16||temperature>30)throw new Exception("La temperatura debe estar entre 16 y 30 °C.");
