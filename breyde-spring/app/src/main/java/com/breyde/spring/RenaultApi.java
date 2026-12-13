@@ -66,6 +66,27 @@ public final class RenaultApi {
     if(attrs==null)throw new Exception("La respuesta de batería no contiene atributos.");
     return new JSONObject().put("attributes",attrs);
   }
+  public JSONObject vehicleData(String endpoint)throws Exception{
+    ensure();
+    String path;
+    if(endpoint.equals("alerts")) path="/vehicles/"+enc(vin)+"/alerts";
+    else path="/kca/car-adapter/v1/cars/"+enc(vin)+"/"+enc(endpoint);
+    JSONObject response=get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon"+path+"?country=ES");
+    if(endpoint.equals("alerts")) return response;
+    JSONObject data=response.optJSONObject("data");
+    if(data==null) throw new Exception("Dacia no devolvió datos para "+endpoint+".");
+    JSONObject attrs=data.optJSONObject("attributes");
+    if(attrs==null) throw new Exception("Dacia no facilitó atributos para "+endpoint+".");
+    return attrs;
+  }
+  public String hornLights(String target)throws Exception{
+    ensure();
+    if(!target.equals("horn")&&!target.equals("lights")) throw new Exception("Orden no válida.");
+    JSONObject attrs=new JSONObject().put("action","start").put("target",target);
+    JSONObject body=new JSONObject().put("data",new JSONObject().put("type","HornLights").put("attributes",attrs));
+    post(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/actions/horn-lights?country=ES",body);
+    return target.equals("horn")?"Orden de claxon enviada a Dacia.":"Orden de luces enviada a Dacia.";
+  }
   public boolean isLinked(){return !account.isEmpty()&&!vin.isEmpty();}
   public String vehicle(){return isLinked()?"Dacia Spring · "+mask(vin):"Sin vincular";}
   private static class ApiError extends Exception{int code;String reg;ApiError(int c,String m,String r){super("Error de autenticación Dacia "+c+": "+m);code=c;reg=r;}}
