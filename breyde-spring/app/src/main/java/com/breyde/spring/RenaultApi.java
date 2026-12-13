@@ -121,6 +121,13 @@ public final class RenaultApi {
     ensure();
     return get(K+"/commerce/v1","/accounts/"+enc(account)+"/vehicles/"+enc(vin)+"/details?country=ES");
   }
+  // Consulta online de contratos, garantías y servicios vinculados al vehículo.
+  // Endpoint observado en My Dacia / Kamereon; la disponibilidad depende de la cuenta y del vehículo.
+  public JSONObject vehicleContracts() throws Exception {
+    ensure();
+    return get(K+"/commerce/v1","/accounts/"+enc(account)+"/vehicles/"+enc(vin)+"/contracts?country=ES&connectedServicesContracts=true&warranty=true&warrantyMaintenanceContracts=true");
+  }
+
   // Dacia Spring: carga remota mediante el endpoint KCM pause/resume.
   public String chargeStart() throws Exception {
     ensure();
