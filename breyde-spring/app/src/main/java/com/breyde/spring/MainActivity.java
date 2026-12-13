@@ -284,7 +284,10 @@ public class MainActivity extends Activity {
    else if(charging==0.0)state="CONECTADO · SIN CARGA";
    else if(charging==-1.0)state="ERROR DE CARGA";
    else state="ESTADO NO RECONOCIDO ("+charging+")";
-   final boolean connected=plug==1||plug==3;\n   final boolean chargingNow=connected&&charging==1.0;\n   String volts=firstString(a,"batteryVoltage","voltage");String temp=firstString(a,"batteryTemperature","temperature");String power=firstString(a,"chargingInstantaneousPower","instantaneousPower");\n   final String tech="Cable: "+(plug==0?"Desconectado":(connected?"Conectado":"Estado intermedio ("+plug+")"))+" · chargingStatus: "+charging+"\\nVoltaje: "+(volts.isEmpty()?"No facilitado":volts+" V")+" · Temperatura: "+(temp.isEmpty()?"No facilitada":temp)+" · Potencia: "+(power.isEmpty()?"No facilitada":power);
+   final boolean connected=plug==1||plug==3;
+   final boolean chargingNow=connected&&charging==1.0;
+   String volts=firstString(a,"batteryVoltage","voltage");String temp=firstString(a,"batteryTemperature","temperature");String power=firstString(a,"chargingInstantaneousPower","instantaneousPower");
+   final String tech="Cable: "+(plug==0?"Desconectado":(connected?"Conectado":"Estado intermedio ("+plug+")"))+" · chargingStatus: "+charging+"\nVoltaje: "+(volts.isEmpty()?"No facilitado":volts+" V")+" · Temperatura: "+(temp.isEmpty()?"No facilitada":temp)+" · Potencia: "+(power.isEmpty()?"No facilitada":power);
    runOnUiThread(()->{
     if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Calculando…":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));if(batteryTechnical!=null)batteryTechnical.setText(tech);}
     refreshing=false;
