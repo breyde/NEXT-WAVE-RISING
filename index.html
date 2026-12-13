@@ -891,6 +891,11 @@
               <option value="0">0 canciones</option><option value="1" selected>1 canción</option><option value="2">2 canciones</option><option value="3">3 canciones</option><option value="4">4 canciones</option><option value="5">5 canciones</option><option value="6">6 canciones</option><option value="7">7 canciones</option><option value="8">8 canciones</option><option value="9">9 canciones</option><option value="10">10 canciones</option>
             </select>
             <p id="spotifyWeeklyUserLimitStatus" class="text-xs text-zinc-300 bg-zinc-900/70 rounded-xl p-3">Cargando configuración…</p>
+            <label class="flex items-start gap-3 rounded-xl border border-violet-500/20 bg-zinc-900/60 p-3 text-sm text-zinc-200 cursor-pointer">
+              <input type="checkbox" id="spotifyAllowWeeklyRepeats" class="mt-1 accent-violet-500">
+              <span><strong class="block text-xs text-white">Permitir repetir canciones de semanas anteriores</strong><span class="block text-[11px] text-zinc-400 mt-1">Permite volver a proponer canciones que ya estuvieron publicadas en otras semanas. Nunca permite duplicar una canción dentro de la cola semanal actual.</span></span>
+            </label>
+            <p id="spotifyAllowWeeklyRepeatsStatus" class="text-xs text-zinc-300">Cargando configuración…</p>
           </div>
           <div class="glass rounded-2xl p-5 space-y-3 border border-amber-500/30">
             <h3 class="font-bold text-amber-300 text-sm uppercase">🔓 Permitir envíos todo el tiempo</h3>
@@ -2997,6 +3002,10 @@
         if (limit) limit.value = String(Number.isInteger(data.weeklySongsPerUser) && data.weeklySongsPerUser >= 0 && data.weeklySongsPerUser <= 10 ? data.weeklySongsPerUser : 1);
         const limitStatus = $("spotifyWeeklyUserLimitStatus");
         if (limitStatus) limitStatus.textContent = "Límite actual: " + (limit ? limit.value : "1") + " canción(es) por usuario.";
+        const repeats = $("spotifyAllowWeeklyRepeats");
+        if (repeats) repeats.checked = data.allowWeeklyTrackRepeats === true;
+        const repeatsStatus = $("spotifyAllowWeeklyRepeatsStatus");
+        if (repeatsStatus) repeatsStatus.textContent = data.allowWeeklyTrackRepeats === true ? "Repeticiones entre semanas permitidas." : "Repeticiones entre semanas bloqueadas.";
         if (status) {
           const when = data.lastPublicSyncAt ? new Date(data.lastPublicSyncAt).toLocaleString("es-ES") : "Todavía no se ha publicado ninguna sincronización";
           const result = data.lastPublicSyncStatus === "success" ? "Correcta" : data.lastPublicSyncStatus === "error" ? "Error" : "Pendiente";
@@ -3121,6 +3130,17 @@
           if (status) status.textContent = "No se pudo guardar: " + err.message;
           alert("No se pudo guardar el límite: " + err.message);
           loadSpotifySyncSettings();
+        }
+      }
+      if (e.target && e.target.id === "spotifyAllowWeeklyRepeats") {
+        const allowed = e.target.checked, status = $("spotifyAllowWeeklyRepeatsStatus");
+        try {
+          await db.collection("settings").doc("spotifyPlaylists").set({ allowWeeklyTrackRepeats: allowed, allowWeeklyTrackRepeatsUpdatedAt: Date.now() }, { merge: true });
+          if (status) status.textContent = allowed ? "Guardado: se permiten canciones publicadas en semanas anteriores; no se duplican dentro de la cola actual." : "Guardado: no se permiten canciones ya publicadas en semanas anteriores.";
+        } catch (err) {
+          e.target.checked = !allowed;
+          if (status) status.textContent = "No se pudo guardar: " + err.message;
+          alert("No se pudo guardar la opción de repetición: " + err.message);
         }
       }
       if (e.target && e.target.id === "spotifySubmissionsAlwaysAllowed") {
@@ -4354,8 +4374,16 @@
             if (data.userKey === userKey) userSongCount++;
             if (data.url?.split("?")[0] === cleanUrl) dupTrack = true;
           });
+          // La cola semanal actual siempre se comprueba arriba. Si no se permiten
+          // repeticiones, también se consulta el historial de listas publicadas.
+          let historicalDuplicate = false;
+          if (settingsData.allowWeeklyTrackRepeats !== true) {
+            const historySnaps = await Promise.all(["active_list", "monthly_list", "annual_list"].map(name => db.collection(name).get()));
+            historicalDuplicate = historySnaps.some(history => history.docs.some(doc => (doc.data().url || "").split("?")[0] === cleanUrl));
+          }
           if (userSongCount >= userLimit) { fb.textContent = currentLang === 'es' ? "⚠️ Has alcanzado el límite de " + userLimit + " canción(es) por usuario en esta edición." : "⚠️ You have reached the limit of " + userLimit + " track(s) per user this edition."; fb.className = "text-xs text-center text-amber-400 font-medium"; fb.classList.remove("hidden"); return; }
           if (dupTrack) { fb.textContent = currentLang === 'es' ? "⚠️ Esta canción ya está en la cola." : "⚠️ Track already in queue."; fb.className = "text-xs text-center text-amber-400 font-medium"; fb.classList.remove("hidden"); return; }
+          if (historicalDuplicate) { fb.textContent = currentLang === 'es' ? "⚠️ Esta canción ya se publicó en una edición anterior. El administrador puede permitir repeticiones semanales." : "⚠️ This track was already published in a previous edition. The administrator can enable weekly repeats."; fb.className = "text-xs text-center text-amber-400 font-medium"; fb.classList.remove("hidden"); return; }
 
           // Reutilizar la geolocalización ya detectada para los visitantes.
           // Solo consultar de nuevo si clientGeo todavía no contiene un país válido.
