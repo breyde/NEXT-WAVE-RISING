@@ -24,7 +24,9 @@ public class MainActivity extends Activity {
  private RenaultApi api;
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private boolean refreshing=false;
- private int currentTab=0;\n private TextView vehicleRawData;\n private boolean vehicleLoading=false;
+ private int currentTab=0;
+ private TextView vehicleRawData;
+ private boolean vehicleLoading=false;
 
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);api=new RenaultApi(this);loadScheduleSettings();render();askNotifications();}
  @Override protected void onResume(){super.onResume();if(api!=null&&api.isLinked())refreshVehicleData();}
