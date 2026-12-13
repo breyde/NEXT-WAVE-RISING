@@ -104,7 +104,8 @@ public class MainActivity extends Activity {
   void setLevel(int value){level=value;invalidate();}
   @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);float w=getWidth(),h=getHeight(),cx=w/2,cy=h/2,r=Math.min(w,h)*.42f;p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(dp(7));p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setColor(Color.rgb(53,69,81));canvas.drawArc(cx-r,cy-r,cx+r,cy+r,-90,360,false,p);if(level>=0){p.setColor(green);canvas.drawArc(cx-r,cy-r,cx+r,cy+r,-90,360f*Math.max(0,Math.min(100,level))/100f,false,p);}}
  }
-\n private LinearLayout card(){LinearLayout l=col();l.setPadding(dp(16),dp(15),dp(16),dp(15));l.setBackground(gradient(new int[]{panel,Color.rgb(22,30,40)},18));return l;}
+
+ private LinearLayout card(){LinearLayout l=col();l.setPadding(dp(16),dp(15),dp(16),dp(15));l.setBackground(gradient(new int[]{panel,Color.rgb(22,30,40)},18));return l;}
  private void loadCarImage(ImageView target){
   io.execute(()->{try{
    java.net.URL u=new java.net.URL("https://1.bp.blogspot.com/-rzg-k1rNd24/YYhwvlL26VI/AAAAAAAAev0/f9SsewGwXKEtizA1PnEHRL-7Gb4BkNZ1ACLcBGAsYHQ/s1061/dacia-spring-noir-magma.jpg");
