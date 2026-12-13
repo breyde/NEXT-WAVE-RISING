@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
  private final boolean[] days={false,true,true,true,true,true,false};
  private int hour=8,minute=0;
  private LinearLayout root,main;
- private TextView status,vehicleName,linkState;
+ private TextView status,vehicleName,linkState,batteryValue,batteryRange,batteryCharge,batteryTime,batteryUpdated;
  private RenaultApi api;
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private EditText emailField,passField,codeField;
@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
   names.addView(text("TU DACIA",11,muted,true));
   vehicleName=text(api.isLinked()?"SPRING ELÉCTRICO":"SPRING ELÉCTRICO · 2022",22,white,true);names.addView(vehicleName);
   linkState=text(api.isLinked()?"●  VEHÍCULO VINCULADO":"○  VEHÍCULO SIN VINCULAR",11,api.isLinked()?green:muted,true);heroHead.addView(linkState);
-  ImageView car=new ImageView(this);car.setImageResource(com.breyde.spring.R.drawable.spring_car);car.setScaleType(ImageView.ScaleType.FIT_CENTER);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(142));cp.topMargin=dp(4);hero.addView(car,cp);
+  ImageView car=new ImageView(this);car.setScaleType(ImageView.ScaleType.FIT_CENTER);car.setAdjustViewBounds(true);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(190));cp.topMargin=dp(5);hero.addView(car,cp);loadCarImage(car);
   status=text(api.isLinked()?api.vehicle():"Conecta tu cuenta My Dacia para controlar el coche.",12,muted,false);hero.addView(status);
   if(!api.isLinked()){Button connect=primary("VINCULAR MI DACIA");hero.addView(connect);connect.setOnClickListener(v->loginDialog());}
   else {TextView connected=text("Conexión guardada en este dispositivo",11,green,false);connected.setPadding(0,dp(5),0,0);hero.addView(connected);}
@@ -70,6 +70,32 @@ public class MainActivity extends Activity {
   LinearLayout footer=col();footer.setGravity(Gravity.CENTER);root.addView(footer);footer.addView(text("BREYDE SPRING",11,muted,true));footer.addView(text("Control independiente para Dacia Spring · 2022",10,muted,false));
  }
 
+ private void loadCarImage(ImageView target){
+  io.execute(()->{try{
+   java.net.URL u=new java.net.URL("https://1.bp.blogspot.com/-rzg-k1rNd24/YYhwvlL26VI/AAAAAAAAev0/f9SsewGwXKEtizA1PnEHRL-7Gb4BkNZ1ACLcBGAsYHQ/s1061/dacia-spring-noir-magma.jpg");
+   java.net.HttpURLConnection c=(java.net.HttpURLConnection)u.openConnection();c.setConnectTimeout(12000);c.setReadTimeout(15000);c.setInstanceFollowRedirects(true);
+   android.graphics.Bitmap bmp=android.graphics.BitmapFactory.decodeStream(c.getInputStream());c.disconnect();
+   if(bmp!=null)runOnUiThread(()->target.setImageBitmap(bmp));
+  }catch(Exception ignored){}});
+ }
+ private void refreshVehicleData(){
+  if(!api.isLinked())return;
+  batteryUpdated.setText("Consultando datos reales de Dacia…");
+  io.execute(()->{try{
+   JSONObject data=api.batteryStatus();
+   JSONObject a=data.optJSONObject("attributes");if(a==null)a=data;
+   int level=a.optInt("batteryLevel",-1),range=a.optInt("batteryAutonomy",-1),remaining=a.optInt("chargingRemainingTime",-1);
+   double charging=a.optDouble("chargingStatus",-99);int plug=a.optInt("plugStatus",-1);
+   String timestamp=a.optString("timestamp","");
+   runOnUiThread(()->{
+    batteryValue.setText(level>=0?level+"%":"— %");
+    batteryRange.setText(range>=0?"Autonomía estimada: "+range+" km":"Autonomía estimada: no disponible");
+    batteryCharge.setText(charging==1.0?"⚡  Cargando":(plug>0?"🔌  Conectado · sin carga":"○  No está cargando"));
+    batteryTime.setText(remaining>0?"Tiempo restante: "+(remaining/60)+" h "+(remaining%60)+" min":"Tiempo restante: no disponible");
+    batteryUpdated.setText(timestamp.isEmpty()?"Datos recibidos de Dacia":"Última actualización: "+timestamp.replace("T"," ").replace("Z"," UTC"));
+   });
+  }catch(Exception e){runOnUiThread(()->batteryUpdated.setText("No se pudieron consultar los datos: "+(e.getMessage()==null?"error de conexión":e.getMessage())));}});
+ }
  private void loginDialog(){
   LinearLayout box=col();box.setPadding(dp(8),dp(4),dp(8),0);
   EditText email=edit("Correo de My Dacia");EditText pass=edit("Contraseña");pass.setInputType(129);box.addView(email);box.addView(pass);
