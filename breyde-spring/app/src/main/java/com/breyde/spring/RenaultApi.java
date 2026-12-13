@@ -148,6 +148,9 @@ public final class RenaultApi {
     ensure();
     JSONObject out=new JSONObject();
     capture(out,"batteryStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/battery-status?country=ES"));
+    capture(out,"hvacStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/hvac-status?country=ES"));
+    capture(out,"charges",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/charges?country=ES"));
+    capture(out,"chargeHistory",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/charge-history?country=ES"));
     capture(out,"cockpit",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v2/cars/"+enc(vin)+"/cockpit?country=ES"));
     capture(out,"location",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/location?country=ES"));
     capture(out,"lockStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/lock-status?country=ES"));
