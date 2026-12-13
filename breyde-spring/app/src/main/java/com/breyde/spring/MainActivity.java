@@ -20,12 +20,16 @@ public class MainActivity extends Activity {
  private int hour=8,minute=0,targetTemperature=20;
  private LinearLayout root;
  private TextView status,vehicleName,linkState,batteryValue,batteryRange,batteryCharge,batteryTime,batteryUpdated,climateStatus;
- private BatteryRing batteryProgress;\n private BatteryGlyph batteryGlyph;\n private final boolean[] chargeDays={false,true,true,true,true,true,false};\n private int chargeHour=1,chargeMinute=0;
+ private BatteryRing batteryProgress;
+ private BatteryGlyph batteryGlyph;
+ private final boolean[] chargeDays={false,true,true,true,true,true,false};
+ private int chargeHour=1,chargeMinute=0;
  private RenaultApi api;
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private boolean refreshing=false;
  private int currentTab=0;
- private TextView vehicleRawData;\n private LinearLayout vehicleMetrics;
+ private TextView vehicleRawData;
+ private LinearLayout vehicleMetrics;
  private boolean vehicleLoading=false;
 
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);api=new RenaultApi(this);loadScheduleSettings();loadChargeSchedule();render();askNotifications();}
