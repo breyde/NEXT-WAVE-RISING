@@ -54,8 +54,8 @@ public class MainActivity extends Activity {
   LinearLayout hero=col();hero.setGravity(Gravity.CENTER);hero.setPadding(dp(10),dp(7),dp(10),dp(7));hero.setBackground(gradient(new int[]{Color.rgb(27,43,54),Color.rgb(12,19,28)},22));content.addView(hero,new LinearLayout.LayoutParams(-1,dp(316)));
   FrameLayout carStage=new FrameLayout(this);LinearLayout.LayoutParams stageParams=new LinearLayout.LayoutParams(-1,dp(190));hero.addView(carStage,stageParams);View halo=new View(this);GradientDrawable oval=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{Color.argb(0,40,210,220),Color.argb(45,40,210,220),Color.argb(8,40,210,220)});oval.setShape(GradientDrawable.OVAL);halo.setBackground(oval);FrameLayout.LayoutParams haloParams=new FrameLayout.LayoutParams((int)(getResources().getDisplayMetrics().widthPixels*.68f),dp(34),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);haloParams.bottomMargin=dp(12);carStage.addView(halo,haloParams);ImageView car=new ImageView(this);car.setScaleType(ImageView.ScaleType.FIT_CENTER);car.setBackgroundColor(Color.TRANSPARENT);car.setElevation(0);FrameLayout.LayoutParams carParams=new FrameLayout.LayoutParams(-1,dp(180),Gravity.CENTER);carStage.addView(car,carParams);loadCarImage(car);
   LinearLayout quick=row();quick.setGravity(Gravity.CENTER);LinearLayout.LayoutParams quickParams=new LinearLayout.LayoutParams(-1,dp(58));quickParams.topMargin=dp(1);hero.addView(quick,quickParams);
-  heroRange=text("— km",17,white,true);heroMileage=text("— km",17,white,true);heroEnergy=text("— kWh",17,white,true);
-  quick.addView(metricCell("↯","Autonomía",heroRange),new LinearLayout.LayoutParams(0,-2,1));quick.addView(metricCell("◉","Odómetro",heroMileage),new LinearLayout.LayoutParams(0,-2,1));quick.addView(metricCell("▣","Consumo",heroEnergy),new LinearLayout.LayoutParams(0,-2,1));
+  heroRange=text("— km",14,white,true);heroRange.setSingleLine(true);heroRange.setMaxLines(1);heroRange.setEllipsize(android.text.TextUtils.TruncateAt.END);heroMileage=text("— km",14,white,true);heroMileage.setSingleLine(true);heroMileage.setMaxLines(1);heroMileage.setEllipsize(android.text.TextUtils.TruncateAt.END);heroEnergy=text("— kWh",13,white,true);heroEnergy.setSingleLine(true);heroEnergy.setMaxLines(1);heroEnergy.setEllipsize(android.text.TextUtils.TruncateAt.END);
+  quick.addView(metricCell("↯","Autonomía",heroRange),new LinearLayout.LayoutParams(0,-2,1));quick.addView(metricCell("◉","Odómetro",heroMileage),new LinearLayout.LayoutParams(0,-2,1));quick.addView(metricCell("▣","ENERGÍA",heroEnergy),new LinearLayout.LayoutParams(0,-2,1));
   vehicleName=text(getVehicleDisplayName(),17,white,true);vehicleName.setGravity(Gravity.CENTER);hero.addView(vehicleName);vehicleName.setOnClickListener(v->editVehicleIdentity());
   heroPlate=text(getVehiclePlate().isEmpty()?"AÑADIR MATRÍCULA":("MATRÍCULA · "+getVehiclePlate()),9,muted,true);heroPlate.setGravity(Gravity.CENTER);hero.addView(heroPlate);heroPlate.setOnClickListener(v->editVehiclePlate());
   status=text(api.isLinked()?"Conexión guardada en este dispositivo":"Vincula tu cuenta My Dacia",10,muted,false);status.setGravity(Gravity.CENTER);hero.addView(status);
@@ -302,8 +302,8 @@ public class MainActivity extends Activity {
    String stamp=findStringRecursive(a,"timestamp","chargingRemainingTimeLastUpdateDateTime","lastUpdateTime");
    String volts=findStringRecursive(a,"batteryVoltage","voltage"),temp=findStringRecursive(a,"batteryTemperature","temperature");
    String power=findStringRecursive(a,"chargingInstantaneousPower","instantaneousPower","chargingPower","chargePower","powerKw","chargingPowerKw");
-   String mileage=findStringRecursive(cockpitAttrs,"totalMileage","mileage","odometer","totalMileageKm","mileageValue","mileageInKm");
-   String plate=findStringRecursive(details,"registrationNumber","licensePlate","plateNumber","registration","licensePlateNumber","vehicleRegistration");
+   String mileage=findStringRecursive(cockpitAttrs,"totalMileage","mileage","odometer","totalMileageKm","mileageValue","mileageInKm");\n   if(mileage.isEmpty())mileage=findValueByKeyContains(api.cockpitStatus(),"mileage","odometer");
+   String plate=findStringRecursive(details,"registrationNumber","licensePlate","plateNumber","registration","licensePlateNumber","vehicleRegistration");\n   if(plate.isEmpty())plate=findValueByKeyContains(details,"registration","licenseplate");
    String energy=findStringRecursive(a,"batteryEnergy","remainingEnergy","energyAvailable","batteryAvailableEnergy","batteryRemainingEnergy","availableEnergy");
    double energyKwh=Double.NaN;
    if(!energy.isEmpty()){try{energyKwh=Double.parseDouble(energy.replace(",", "."));}catch(Exception ignored){}}
@@ -318,7 +318,7 @@ public class MainActivity extends Activity {
    runOnUiThread(()->{
     if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible en Dacia");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Tiempo no facilitado por Dacia":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));if(batteryTechnical!=null)batteryTechnical.setText(tech);}
     if(heroRange!=null)heroRange.setText(range>=0?range+" km":"— km");
-    if(heroMileage!=null)heroMileage.setText(mileage.isEmpty()?"— km":formatMetric(mileage," km"));
+    if(heroMileage!=null)heroMileage.setText(mileage.isEmpty()?"KM NO DISPONIBLES":formatMetric(mileage," km"));
     if(heroEnergy!=null)heroEnergy.setText(energyDisplay);
     if(heroPlate!=null)heroPlate.setText(plateDisplay);
     if(batterySoh!=null&&batterySoh.getText().toString().isEmpty())batterySoh.setText("SOH · "+getDataActSoh());
@@ -333,7 +333,7 @@ public class MainActivity extends Activity {
   }else if(node instanceof JSONArray){JSONArray ar=(JSONArray)node;for(int i=0;i<ar.length();i++){String found=findStringRecursive(ar.opt(i),keys);if(!found.isEmpty())return found;}}
   return "";
  }
- private int findIntRecursive(JSONObject o,String... keys){String v=findStringRecursive(o,keys);try{return (int)Double.parseDouble(v);}catch(Exception e){return -1;}}
+ private String findValueByKeyContains(Object node,String... fragments){\n  if(node==null)return "";if(node instanceof JSONObject){JSONObject o=(JSONObject)node;java.util.Iterator<String> it=o.keys();while(it.hasNext()){String k=it.next();Object v=o.opt(k);String norm=k.toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");boolean match=false;for(String f:fragments)if(norm.contains(f.toLowerCase(java.util.Locale.ROOT)))match=true;if(match&&v!=null&&!JSONObject.NULL.equals(v)&&!(v instanceof JSONObject)&&!(v instanceof JSONArray)){String value=String.valueOf(v).trim();if(!value.isEmpty()&&!value.equals("-1"))return value;}}java.util.Iterator<String> it2=o.keys();while(it2.hasNext()){String found=findValueByKeyContains(o.opt(it2.next()),fragments);if(!found.isEmpty())return found;}}else if(node instanceof JSONArray){JSONArray a=(JSONArray)node;for(int i=0;i<a.length();i++){String found=findValueByKeyContains(a.opt(i),fragments);if(!found.isEmpty())return found;}}return "";\n }\n private int findIntRecursive(JSONObject o,String... keys){String v=findStringRecursive(o,keys);try{return (int)Double.parseDouble(v);}catch(Exception e){return -1;}}
  private double findDoubleRecursive(JSONObject o,String... keys){String v=findStringRecursive(o,keys);try{return Double.parseDouble(v);}catch(Exception e){return Double.NaN;}}
 
  private String formatMetric(String value,String suffix){try{double n=Double.parseDouble(value.replace(",", "."));return (n==(long)n?String.format(java.util.Locale.ROOT,"%.0f",n):String.format(java.util.Locale.ROOT,"%.2f",n))+suffix;}catch(Exception e){return value+suffix;}}
