@@ -60,6 +60,6 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: breyde-spring-1.4.1-fixed-release
+          name: breyde-spring-1.4.1-fixed2-release
           path: release/breyde-spring.apk
           if-no-files-found: error
