@@ -1,0 +1,37 @@
+name: Build BREYDE SPRING
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/breyde-spring]
+    paths:
+      - 'breyde-spring/**'
+      - '.github/workflows/build-breyde-spring.yml'
+permissions:
+  contents: read
+actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Build debug APK
+        working-directory: breyde-spring
+        run: gradle assembleDebug --no-daemon
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: breyde-spring-1.0.0-debug
+          path: breyde-spring/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
