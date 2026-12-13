@@ -279,10 +279,49 @@ public class MainActivity extends Activity {
   LinearLayout c=card();parent.addView(c);
   LinearLayout h=row();h.setGravity(Gravity.CENTER_VERTICAL);c.addView(h);
   h.addView(text(icon,22,orange,true));LinearLayout labels=col();labels.setPadding(dp(9),0,0,0);h.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-  labels.addView(text(title,12,white,true));labels.addView(text(available?"RESPUESTA RECIBIDA":"NO DISPONIBLE / SIN AUTORIZACIÓN",9,available?green:muted,true));
+  labels.addView(text(title,12,white,true));
+  String statusLabel=available?"RESPUESTA RECIBIDA · "+countJsonValues(response)+" CAMPOS":classifyApiStatus(block);
+  labels.addView(text(statusLabel,9,available?green:muted,true));
   c.addView(text(hint,10,muted,false));
-  String detail=available?(response==null?"Respuesta vacía":response.toString()):block==null?"El servicio no respondió.":block.optString("error","Dacia no facilitó este dato.");
-  TextView raw=text(detail,10,available?white:muted,false);raw.setTypeface(Typeface.MONOSPACE);raw.setTextIsSelectable(true);raw.setPadding(0,dp(7),0,dp(3));c.addView(raw);
+  if(available&&response!=null){
+   java.util.ArrayList<String> fields=new java.util.ArrayList<>();collectJsonFields(response,"",fields,0);
+   if(fields.isEmpty())c.addView(text("El servidor respondió, pero no incluyó campos escalares interpretables.",10,muted,false));
+   else {LinearLayout grid=col();grid.setPadding(0,dp(6),0,dp(2));c.addView(grid);for(String field:fields){TextView line=text(field,10,white,false);line.setTypeface(Typeface.MONOSPACE);grid.addView(line);}}
+  }else{
+   String error=block==null?"El servicio no respondió.":block.optString("error","Dacia no facilitó este dato.");
+   c.addView(text(error,10,muted,false));
+  }
+  if(response!=null){
+   TextView raw=text("VER RESPUESTA JSON COMPLETA  ▾",10,orange,true);raw.setPadding(0,dp(9),0,dp(3));c.addView(raw);
+   TextView payload=text(response.toString(2),9,muted,false);payload.setTypeface(Typeface.MONOSPACE);payload.setTextIsSelectable(true);payload.setVisibility(View.GONE);c.addView(payload);
+   raw.setOnClickListener(v->{boolean show=payload.getVisibility()!=View.VISIBLE;payload.setVisibility(show?View.VISIBLE:View.GONE);raw.setText(show?"OCULTAR JSON  ▴":"VER RESPUESTA JSON COMPLETA  ▾");});
+  }
+ }
+ private String classifyApiStatus(JSONObject block){
+  if(block==null)return "SIN RESPUESTA";
+  String e=block.optString("error","").toLowerCase(java.util.Locale.ROOT);
+  if(e.contains("401")||e.contains("403")||e.contains("unauthor")||e.contains("forbidden"))return "RESTRICCIÓN DE ACCESO";
+  if(e.contains("404")||e.contains("not found"))return "ENDPOINT NO DISPONIBLE";
+  if(e.contains("400")||e.contains("missingrequestparam"))return "SOLICITUD INCOMPATIBLE";
+  if(e.contains("timeout")||e.contains("timed out"))return "TIEMPO DE ESPERA AGOTADO";
+  return "SIN DATO · "+(e.isEmpty()?"SIN DETALLE": "ERROR DEL SERVICIO");
+ }
+ private int countJsonValues(Object node){
+  if(node==null||node==JSONObject.NULL)return 0;
+  if(node instanceof JSONObject){int n=0;JSONObject o=(JSONObject)node;java.util.Iterator<String> it=o.keys();while(it.hasNext())n+=countJsonValues(o.opt(it.next()));return n;}
+  if(node instanceof JSONArray){int n=0;JSONArray a=(JSONArray)node;for(int i=0;i<a.length();i++)n+=countJsonValues(a.opt(i));return n;}
+  return 1;
+ }
+ private void collectJsonFields(Object node,String path,java.util.List<String> out,int depth){
+  if(node==null||node==JSONObject.NULL||out.size()>=48||depth>8)return;
+  if(node instanceof JSONObject){
+   JSONObject o=(JSONObject)node;java.util.Iterator<String> it=o.keys();while(it.hasNext()&&out.size()<48){String k=it.next();String low=k.toLowerCase(java.util.Locale.ROOT);if(low.contains("token")||low.contains("password")||low.contains("secret")||low.contains("authorization")||low.equals("vin")||low.contains("accountid"))continue;collectJsonFields(o.opt(k),path.isEmpty()?k:path+"."+k,out,depth+1);}
+  }else if(node instanceof JSONArray){
+   JSONArray a=(JSONArray)node;for(int i=0;i<a.length()&&out.size()<48;i++)collectJsonFields(a.opt(i),path+"["+i+"]",out,depth+1);
+  }else{
+   String value=String.valueOf(node);if(value.length()>140)value=value.substring(0,137)+"…";
+   out.add(path+"  =  "+value);
+  }
  }
  private void contractsPage(LinearLayout body){
   sectionCard(body,"MIS CONTRATOS DACIA","Consulta online de contratos, garantías y servicios asociados a tu Spring.");
