@@ -9,6 +9,9 @@ def signingReady = [signingStorePassword, signingKeyPassword, signingKeyAlias].e
 android {
  namespace 'com.breyde.spring'
  compileSdk 35
+ buildFeatures {
+  buildConfig true
+ }
  defaultConfig {
   applicationId 'com.breyde.spring'
   minSdk 23
