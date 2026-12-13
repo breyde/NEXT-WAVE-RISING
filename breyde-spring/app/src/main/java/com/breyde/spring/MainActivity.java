@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
   LinearLayout remaining=col();metrics.addView(remaining,new LinearLayout.LayoutParams(0,-2,1));remaining.addView(text("TIEMPO RESTANTE",9,muted,true));batteryTime=text("No disponible",12,white,true);remaining.addView(batteryTime);
   View div=new View(this);div.setBackgroundColor(Color.rgb(65,77,91));metrics.addView(div,new LinearLayout.LayoutParams(dp(1),dp(30)));
   LinearLayout range=col();LinearLayout.LayoutParams rg=new LinearLayout.LayoutParams(0,-2,1);rg.leftMargin=dp(12);metrics.addView(range,rg);range.addView(text("RANGO ESTIMADO",9,muted,true));batteryRange=text("— km",12,white,true);range.addView(batteryRange);
-  batteryUpdated=text(api.isLinked()?"Consultando Dacia…":"Vincula el coche para consultar datos",9,muted,false);battery.addView(batteryUpdated);
+  batteryUpdated=text(api.isLinked()?"Consultando Dacia…":"Vincula el coche para consultar datos",9,muted,false);battery.addView(batteryUpdated);battery.addView(text("SALUD DE BATERÍA · SOH: No facilitada por Dacia",9,muted,false));
   gapIn(content,8);
   LinearLayout climate=card();climate.setPadding(dp(13),dp(9),dp(13),dp(9));content.addView(climate);
   LinearLayout ch=row();ch.setGravity(Gravity.CENTER_VERTICAL);climate.addView(ch);
@@ -169,30 +169,35 @@ public class MainActivity extends Activity {
  }
 
  private void vehiclePage(LinearLayout body){
-  sectionCard(body,"ESTADO REAL DEL VEHÍCULO","Datos consultados directamente a los servicios conectados de Dacia");
-  body.addView(infoCard("Vehículo",api.isLinked()?api.vehicle():"No vinculado"));
+  sectionCard(body,"ESTADO REAL DEL VEHÍCULO","Datos devueltos por los servicios conectados de Dacia");
+  body.addView(infoCard("🚘  Vehículo",api.isLinked()?api.vehicle():"No vinculado"));
   if(!api.isLinked()){body.addView(infoCard("Cuenta My Dacia","Vincula la cuenta desde Cuenta para consultar el vehículo."));return;}
-  Button refresh=primary("CONSULTAR TODOS LOS DATOS");body.addView(refresh);refresh.setOnClickListener(v->refreshVehiclePanel());
-  sectionCard(body,"MANDOS REMOTOS","Solo órdenes de localización del vehículo; requieren confirmación.");
-  Button lights=secondary("HACER PARPADEAR LAS LUCES");body.addView(lights);lights.setOnClickListener(v->confirmRemoteSignal("lights"));
-  Button horn=secondary("HACER SONAR EL CLAXON");body.addView(horn);horn.setOnClickListener(v->confirmRemoteSignal("horn"));
-  sectionCard(body,"RESPUESTA BRUTA DE LA API","Se muestran los campos devueltos por Dacia, incluidos errores de disponibilidad.");
-  vehicleRawData=text("Pulsa «Consultar todos los datos» para realizar las consultas.",11,white,false);
-  vehicleRawData.setTextIsSelectable(true);vehicleRawData.setTypeface(android.graphics.Typeface.MONOSPACE);
-  LinearLayout raw=card();raw.addView(vehicleRawData);body.addView(raw);
+  Button refresh=primary("↻  CONSULTAR TODOS LOS DATOS");body.addView(refresh);refresh.setOnClickListener(v->refreshVehiclePanel());
+  vehicleMetrics=col();body.addView(vehicleMetrics);
+  sectionCard(body,"MANDOS REMOTOS","Órdenes disponibles en los servicios conectados.");
+  Button lights=secondary("💡  HACER PARPADEAR LAS LUCES");body.addView(lights);lights.setOnClickListener(v->confirmRemoteSignal("lights"));
+  Button horn=secondary("🔔  HACER SONAR EL CLAXON");body.addView(horn);horn.setOnClickListener(v->confirmRemoteSignal("horn"));
   refreshVehiclePanel();
  }
+ private void addVehicleCard(String icon,String title,String value,String detail){
+  LinearLayout card=card();LinearLayout row=row();row.setGravity(Gravity.CENTER_VERTICAL);card.addView(row);TextView symbol=text(icon,23,orange,true);symbol.setPadding(0,0,dp(12),0);row.addView(symbol);LinearLayout info=col();row.addView(info,new LinearLayout.LayoutParams(0,-2,1));info.addView(text(title,12,white,true));info.addView(text(value,15,white,true));if(detail!=null&&!detail.isEmpty())info.addView(text(detail,10,muted,false));vehicleMetrics.addView(card);
+ }
+ private JSONObject nestedAttributes(JSONObject envelope){if(envelope==null)return null;JSONObject data=envelope.optJSONObject("data");if(data!=null){JSONObject a=data.optJSONObject("attributes");if(a!=null)return a;}return envelope.optJSONObject("attributes");}
  private void refreshVehiclePanel(){
   if(!api.isLinked()||vehicleLoading)return;vehicleLoading=true;
-  if(vehicleRawData!=null)vehicleRawData.setText("Consultando batería, kilometraje, ubicación, cierre y presiones en Dacia…");
+  if(vehicleMetrics!=null){vehicleMetrics.removeAllViews();vehicleMetrics.addView(infoCard("⏳  Consultando servicios","Batería, cabina, ubicación, cerraduras y neumáticos…"));}
   io.execute(()->{
-   try{
-    JSONObject snapshot=api.vehicleSnapshot();
-    runOnUiThread(()->{
-     if(vehicleRawData!=null)vehicleRawData.setText(snapshot.toString());
-     vehicleLoading=false;
-    });
-   }catch(Exception e){runOnUiThread(()->{if(vehicleRawData!=null)vehicleRawData.setText("Error general de conexión: "+e.getMessage());vehicleLoading=false;});}
+   try{JSONObject snapshot=api.vehicleSnapshot();runOnUiThread(()->{
+    if(vehicleMetrics!=null){vehicleMetrics.removeAllViews();
+     JSONObject battery=snapshot.optJSONObject("batteryStatus");JSONObject batteryResponse=battery==null?null:battery.optJSONObject("response");JSONObject ba=nestedAttributes(batteryResponse);
+     if(ba!=null){int level=firstInt(ba,"batteryLevel"),range=firstInt(ba,"batteryAutonomy"),plug=firstInt(ba,"plugStatus");double cs=firstDouble(ba,"chargingStatus");String state=plug==0?"Desconectado":(plug==1?(cs==1.0?"Cargando":(cs==0.0?"Conectado · sin carga":"Estado no reconocido: "+cs)):"Sin dato");addVehicleCard("🔋","Batería",level>=0?level+"%":"Nivel no disponible",(range>=0?range+" km estimados · ":"") + "Conector: "+state+". Salud SOH: no facilitada por Dacia.");}
+     JSONObject cockpit=snapshot.optJSONObject("cockpit");JSONObject cr=cockpit==null?null:cockpit.optJSONObject("response");if(cr!=null){JSONObject ca=nestedAttributes(cr);if(ca!=null){String mileage=firstString(ca,"totalMileage");addVehicleCard("🚗","Cuadro de instrumentos",mileage.isEmpty()?"Datos parciales":mileage+" km","Información facilitada por el servicio cockpit.");}else addVehicleCard("🚗","Cuadro de instrumentos","Servicio respondió","Dacia no facilitó valores de cuadro en esta consulta.");}else addVehicleCard("🚗","Cuadro de instrumentos","No disponible",cockpit==null?"Sin respuesta":cockpit.optString("error","Servicio no disponible"));
+     JSONObject loc=snapshot.optJSONObject("location");JSONObject lr=loc==null?null:loc.optJSONObject("response");JSONObject la=nestedAttributes(lr);if(la!=null){String lat=firstString(la,"gpsLatitude"),lon=firstString(la,"gpsLongitude"),ts=firstString(la,"lastUpdateTime");addVehicleCard("📍","Localización",(!lat.isEmpty()&&!lon.isEmpty())?lat+", "+lon:"Coordenadas no disponibles",ts.isEmpty()?"Última posición recibida de Dacia":"Actualizada: "+ts);}else addVehicleCard("📍","Localización","No disponible",loc==null?"Sin respuesta":loc.optString("error","Servicio no disponible"));
+     JSONObject lock=snapshot.optJSONObject("lockStatus");addVehicleCard("🔒","Cerraduras",lock!=null&&lock.optBoolean("available")?"Dato disponible":"Sin datos en Dacia",lock!=null&&!lock.optBoolean("available")?lock.optString("error","El vehículo no devuelve este servicio"):"Estado recibido; pendiente de interpretar.");
+     JSONObject tyres=snapshot.optJSONObject("tyrePressure");addVehicleCard("🛞","Presión de neumáticos",tyres!=null&&tyres.optBoolean("available")?"Dato disponible":"Sin datos en Dacia",tyres!=null&&!tyres.optBoolean("available")?tyres.optString("error","El vehículo no devuelve este servicio"):"Presiones recibidas.");
+    }
+    vehicleLoading=false;
+   });}catch(Exception e){runOnUiThread(()->{if(vehicleMetrics!=null){vehicleMetrics.removeAllViews();vehicleMetrics.addView(infoCard("Error de consulta",e.getMessage()==null?"No se pudo consultar Dacia":e.getMessage()));}vehicleLoading=false;});}
   });
  }
  private void confirmRemoteSignal(String target){
