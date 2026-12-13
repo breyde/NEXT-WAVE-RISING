@@ -274,7 +274,13 @@ public class MainActivity extends Activity {
    if(source!=null){
     android.graphics.Bitmap bmp=source.copy(android.graphics.Bitmap.Config.ARGB_8888,true);
     int w=bmp.getWidth(),h=bmp.getHeight();int[] px=new int[w*h];bmp.getPixels(px,0,w,0,0,w,h);
-    for(int i=0;i<px.length;i++){int col=px[i],r=Color.red(col),g=Color.green(col),b=Color.blue(col);if(r>226&&g>226&&b>226)px[i]=Color.TRANSPARENT;}
+    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+     int i=y*w+x,col=px[i],r=Color.red(col),g=Color.green(col),b=Color.blue(col);
+     int max=Math.max(r,Math.max(g,b)),min=Math.min(r,Math.min(g,b));
+     boolean neutral=max-min<34;
+     // Remove the pale floor/oval shadow below the vehicle, preserving dark tyres.
+     if((r>226&&g>226&&b>226)||(y>h*0.70&&neutral&&max>48&&max<224))px[i]=Color.TRANSPARENT;
+    }
     bmp.setPixels(px,0,w,0,0,w,h);
     runOnUiThread(()->target.setImageBitmap(bmp));
    }
@@ -284,33 +290,52 @@ public class MainActivity extends Activity {
   if(!api.isLinked()||refreshing)return;refreshing=true;
   if(batteryUpdated!=null)batteryUpdated.setText("Consultando datos reales de Dacia…");
   io.execute(()->{try{
-   JSONObject response=api.batteryStatus();JSONObject data=response.optJSONObject("data");JSONObject a=data==null?response:data.optJSONObject("attributes");if(a==null)a=response.optJSONObject("attributes");if(a==null)throw new Exception("Dacia devolvió una respuesta sin atributos de batería.");
-   JSONObject cockpitAttrs=null;try{JSONObject cockpit=api.cockpitStatus();cockpitAttrs=nestedAttributes(cockpit);}catch(Exception ignored){}
-   int level=firstInt(a,"batteryLevel");
-   int range=firstInt(a,"batteryAutonomy");
-   int remaining=firstInt(a,"chargingRemainingTime","chargingRemainingTimeEstimated","estimatedChargingTime","remainingChargingTime","timeToFullCharge");
-   int plug=firstInt(a,"plugStatus");
-   double charging=firstDouble(a,"chargingStatus");
-   String stamp=firstString(a,"timestamp","chargingRemainingTimeLastUpdateDateTime");
-   final String state;
-   if(plug==0)state="DESCONECTADO";
-   else if(charging==1.0)state="⚡ CARGANDO";
-   else if(charging==0.0)state="CONECTADO · SIN CARGA";
-   else if(charging==-1.0)state="ERROR DE CARGA";
-   else state="ESTADO NO RECONOCIDO ("+charging+")";
-   final boolean connected=plug==1||plug==3;
-   final boolean chargingNow=connected&&charging==1.0;
-   String volts=firstString(a,"batteryVoltage","voltage");String temp=firstString(a,"batteryTemperature","temperature");String power=firstString(a,"chargingInstantaneousPower","instantaneousPower");
-   String mileage=cockpitAttrs==null?"":firstString(cockpitAttrs,"totalMileage","mileage","odometer","totalMileageKm");
-   String energy=firstString(a,"batteryEnergy","remainingEnergy","energyAvailable","batteryAvailableEnergy","batteryRemainingEnergy","availableEnergy");
-   final String tech="Cable: "+(plug==0?"Desconectado":(connected?"Conectado":"Estado intermedio ("+plug+")"))+" · chargingStatus: "+charging+"\nVoltaje: "+(volts.isEmpty()?"No facilitado":volts+" V")+" · Temperatura: "+(temp.isEmpty()?"No facilitada":temp)+" · Potencia: "+(power.isEmpty()?"No facilitada":power);
+   JSONObject response=api.batteryStatus();
+   JSONObject a=nestedAttributes(response);if(a==null)a=response;
+   JSONObject cockpitAttrs=null,details=null;
+   try{cockpitAttrs=nestedAttributes(api.cockpitStatus());}catch(Exception ignored){}
+   try{details=api.vehicleDetails();}catch(Exception ignored){}
+   int level=findIntRecursive(a,"batteryLevel","stateOfCharge","soc","chargeLevel");
+   int range=findIntRecursive(a,"batteryAutonomy","autonomy","estimatedRange","range");
+   int remaining=findIntRecursive(a,"chargingRemainingTime","chargingRemainingTimeEstimated","estimatedChargingTime","remainingChargingTime","timeToFullCharge");
+   int plug=findIntRecursive(a,"plugStatus");double charging=findDoubleRecursive(a,"chargingStatus");
+   String stamp=findStringRecursive(a,"timestamp","chargingRemainingTimeLastUpdateDateTime","lastUpdateTime");
+   String volts=findStringRecursive(a,"batteryVoltage","voltage"),temp=findStringRecursive(a,"batteryTemperature","temperature");
+   String power=findStringRecursive(a,"chargingInstantaneousPower","instantaneousPower","chargingPower","chargePower","powerKw","chargingPowerKw");
+   String mileage=findStringRecursive(cockpitAttrs,"totalMileage","mileage","odometer","totalMileageKm","mileageValue","mileageInKm");
+   String plate=findStringRecursive(details,"registrationNumber","licensePlate","plateNumber","registration","licensePlateNumber","vehicleRegistration");
+   String energy=findStringRecursive(a,"batteryEnergy","remainingEnergy","energyAvailable","batteryAvailableEnergy","batteryRemainingEnergy","availableEnergy");
+   double energyKwh=Double.NaN;
+   if(!energy.isEmpty()){try{energyKwh=Double.parseDouble(energy.replace(",", "."));}catch(Exception ignored){}}
+   if(Double.isNaN(energyKwh)&&level>=0)energyKwh=26.8*level/100.0;
+   final String energyDisplay=Double.isNaN(energyKwh)?"— kWh":String.format(java.util.Locale.ROOT,"%.1f kWh",energyKwh)+(energy.isEmpty()?" estimados":"");
+   final String powerDisplay=power.isEmpty()?"No disponible en la respuesta Dacia":power+" kW";
+   final String mileageDisplay=mileage.isEmpty()?"Kilometraje no devuelto por Dacia":formatMetric(mileage," km");
+   final String plateDisplay=plate.isEmpty()?"MATRÍCULA NO DEVUELTA POR DACIA":"MATRÍCULA · "+plate.toUpperCase(java.util.Locale.ROOT);
+   final String state=plug==0?"DESCONECTADO":(charging==1.0?"⚡ CARGANDO":(charging==0.0?"CONECTADO · SIN CARGA":(charging==-1.0?"ERROR DE CARGA":"ESTADO NO RECONOCIDO")));
+   final boolean chargingNow=(plug==1||plug==3)&&charging==1.0;
+   final String tech="Cable: "+(plug==0?"Desconectado":(plug==1||plug==3?"Conectado":"No informado"))+" · Potencia instantánea: "+powerDisplay+"\nVoltaje: "+(volts.isEmpty()?"No facilitado":volts+" V")+" · Temperatura: "+(temp.isEmpty()?"No facilitada":temp);
    runOnUiThread(()->{
     if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible en Dacia");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Tiempo no facilitado por Dacia":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));if(batteryTechnical!=null)batteryTechnical.setText(tech);}
-    if(heroRange!=null)heroRange.setText(range>=0?range+" km":"— km");if(heroMileage!=null)heroMileage.setText(mileage.isEmpty()?"— km":formatMetric(mileage," km"));if(heroEnergy!=null)heroEnergy.setText(energy.isEmpty()?"— kWh":formatMetric(energy," kWh"));
+    if(heroRange!=null)heroRange.setText(range>=0?range+" km":"— km");
+    if(heroMileage!=null)heroMileage.setText(mileage.isEmpty()?"— km":formatMetric(mileage," km"));
+    if(heroEnergy!=null)heroEnergy.setText(energyDisplay);
+    if(heroPlate!=null)heroPlate.setText(plateDisplay);
+    if(batterySoh!=null&&batterySoh.getText().toString().isEmpty())batterySoh.setText("SOH · "+getDataActSoh());
     refreshing=false;
    });
   }catch(Exception e){runOnUiThread(()->{if(batteryUpdated!=null)batteryUpdated.setText("No se pudieron consultar los datos: "+(e.getMessage()==null?"error de conexión":e.getMessage()));refreshing=false;});}});
  }
+ private String findStringRecursive(Object node,String... keys){
+  if(node==null)return "";java.util.HashSet<String> wanted=new java.util.HashSet<>();for(String k:keys)wanted.add(k.toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-",""));
+  if(node instanceof JSONObject){JSONObject o=(JSONObject)node;java.util.Iterator<String> it=o.keys();while(it.hasNext()){String k=it.next();Object v=o.opt(k);String norm=k.toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");if(wanted.contains(norm)&&v!=null&&!JSONObject.NULL.equals(v)&&!(v instanceof JSONObject)&&!(v instanceof JSONArray)){String value=String.valueOf(v).trim();if(!value.isEmpty()&&!value.equals("-1"))return value;}}
+   java.util.Iterator<String> it2=o.keys();while(it2.hasNext()){Object v=o.opt(it2.next());String found=findStringRecursive(v,keys);if(!found.isEmpty())return found;}
+  }else if(node instanceof JSONArray){JSONArray ar=(JSONArray)node;for(int i=0;i<ar.length();i++){String found=findStringRecursive(ar.opt(i),keys);if(!found.isEmpty())return found;}}
+  return "";
+ }
+ private int findIntRecursive(JSONObject o,String... keys){String v=findStringRecursive(o,keys);try{return (int)Double.parseDouble(v);}catch(Exception e){return -1;}}
+ private double findDoubleRecursive(JSONObject o,String... keys){String v=findStringRecursive(o,keys);try{return Double.parseDouble(v);}catch(Exception e){return Double.NaN;}}
+
  private String formatMetric(String value,String suffix){try{double n=Double.parseDouble(value.replace(",", "."));return (n==(long)n?String.format(java.util.Locale.ROOT,"%.0f",n):String.format(java.util.Locale.ROOT,"%.2f",n))+suffix;}catch(Exception e){return value+suffix;}}
  private double firstDouble(JSONObject j,String... keys){for(String k:keys){Object v=j.opt(k);if(v instanceof Number)return ((Number)v).doubleValue();if(v instanceof String)try{return Double.parseDouble((String)v);}catch(Exception ignored){}}return Double.NaN;}
  private int firstInt(JSONObject j,String... keys){for(String k:keys){Object v=j.opt(k);if(v instanceof Number)return ((Number)v).intValue();if(v instanceof String)try{return (int)Double.parseDouble((String)v);}catch(Exception ignored){}}return -1;}
