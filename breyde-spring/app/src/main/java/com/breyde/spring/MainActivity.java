@@ -8,6 +8,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.widget.*;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.net.Uri;
 import android.provider.Settings;
 import java.util.concurrent.*;
@@ -24,6 +26,7 @@ public class MainActivity extends Activity {
  private BatteryGlyph batteryGlyph;
  private final boolean[] chargeDays={false,true,true,true,true,true,false};
  private int chargeHour=1,chargeMinute=0;
+ private final java.util.ArrayList<ChargeEvent> chargeEvents=new java.util.ArrayList<>();
  private RenaultApi api;
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private boolean refreshing=false;
@@ -40,7 +43,7 @@ public class MainActivity extends Activity {
  private void renderHome(){
   getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
   getWindow().getDecorView().setSystemUiVisibility(0);
-  root=col();root.setPadding(dp(14),dp(7),dp(14),dp(26));root.setBackgroundColor(bg);setContentView(root);
+  root=col();root.setPadding(dp(14),dp(7),dp(14),dp(8));root.setBackgroundColor(bg);setContentView(root);
   LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);root.addView(header,new LinearLayout.LayoutParams(-1,dp(45)));
   LinearLayout labels=col();header.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
   labels.addView(text("MI DACIA",10,muted,true));labels.addView(text("SPRING ELÉCTRICO",21,white,true));
@@ -97,17 +100,17 @@ public class MainActivity extends Activity {
   if(api.isLinked())refreshVehicleData();
  }
  private void addNav(){
-  LinearLayout nav=row();nav.setGravity(Gravity.CENTER);nav.setBackground(solid(Color.rgb(17,25,35),14));LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,dp(58));np.topMargin=dp(5);root.addView(nav,np);
-  String[] icons={"⌂","🚘","❄","▦","☷","♙"};String[] names={"INICIO","COCHE","CLIMA","AGENDA","HISTORIAL","CUENTA"};int[] tabs={0,3,2,1,6,5};
+  LinearLayout nav=row();nav.setGravity(Gravity.CENTER);nav.setBackground(solid(Color.rgb(17,25,35),14));LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,dp(58));np.topMargin=dp(5);root.addView(nav,np);nav.setElevation(dp(8));
+  String[] icons={"⌂","🔋","❄","🚘","📍","☷","♙"};String[] names={"INICIO","BATERÍA","CLIMA","COCHE","MAPA","HIST.","CUENTA"};int[] tabs={0,1,2,3,7,6,5};
   for(int i=0;i<tabs.length;i++){final int ix=tabs[i];LinearLayout cell=col();cell.setGravity(Gravity.CENTER);nav.addView(cell,new LinearLayout.LayoutParams(0,-1,1));TextView ico=text(icons[i],19,ix==currentTab?orange:muted,true);ico.setGravity(Gravity.CENTER);cell.addView(ico);TextView label=text(names[i],9,ix==currentTab?orange:muted,true);label.setGravity(Gravity.CENTER);cell.addView(label);cell.setOnClickListener(v->{currentTab=ix;render();});}
  }
  private void renderSection(){
   getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);getWindow().getDecorView().setSystemUiVisibility(0);
-  root=col();root.setPadding(dp(14),dp(8),dp(14),dp(5));root.setBackgroundColor(bg);setContentView(root);
+  root=col();root.setPadding(dp(14),dp(8),dp(14),dp(8));root.setBackgroundColor(bg);setContentView(root);
   LinearLayout head=row();head.setGravity(Gravity.CENTER_VERTICAL);root.addView(head,new LinearLayout.LayoutParams(-1,dp(52)));
   LinearLayout titles=col();head.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
   titles.addView(text("BREYDE SPRING",10,orange,true));
-  String[] pageNames={"INICIO","ENERGÍA","CLIMATIZACIÓN","VEHÍCULO","MEDIA NAV","CUENTA","HISTORIAL"};
+  String[] pageNames={"INICIO","BATERÍA Y CARGA","CLIMATIZACIÓN","VEHÍCULO","MEDIA NAV","CUENTA","HISTORIAL","MAPA"};
   titles.addView(text(pageNames[currentTab],21,white,true));
   TextView state=text(api.isLinked()?"● CONECTADO":"○ SIN VINCULAR",9,api.isLinked()?green:muted,true);head.addView(state);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -118,45 +121,36 @@ public class MainActivity extends Activity {
   else if(currentTab==4)mediaPage(body);
   else if(currentTab==5)accountPage(body);
   else if(currentTab==6)historyPage(body);
+  else if(currentTab==7)mapPage(body);
   addNav();
  }
+ private static class ChargeEvent { boolean[] days={false,true,true,true,true,true,false}; int hour=1,minute=0; boolean start=true; }
  private void energyPage(LinearLayout body){
-  sectionCard(body,"ENERGÍA Y CARGA","Control remoto de carga del Dacia Spring");
+  sectionCard(body,"BATERÍA Y CARGA","Datos reales recibidos de Kamereon · Dacia Spring 2022");
   LinearLayout state=card();body.addView(state);
-  state.addView(text("🔋  NIVEL DE BATERÍA",13,white,true));
-  state.addView(text(batteryValue==null?"—":batteryValue.getText().toString(),30,white,true));
-  state.addView(text("🚗  AUTONOMÍA ESTIMADA",11,muted,true));state.addView(text(batteryRange==null?"No disponible":batteryRange.getText().toString(),17,white,true));
-  state.addView(text("⚡  ESTADO DE CARGA",11,muted,true));state.addView(text(batteryCharge==null?"Sin consultar":batteryCharge.getText().toString(),13,orange,true));
-  state.addView(text("⏱  TIEMPO RESTANTE",11,muted,true));state.addView(text(batteryTime==null?"—":batteryTime.getText().toString(),14,white,true));
-  state.addView(text("🩺  SALUD DE LA BATERÍA (SOH)",11,muted,true));state.addView(text("No disponible: Dacia no devuelve SOH en la respuesta recibida. El 52% es nivel de carga, no salud.",11,muted,false));
-  Button refresh=secondary("↻  ACTUALIZAR DATOS");state.addView(refresh);refresh.setOnClickListener(v->refreshVehicleData());
-  sectionCard(body,"MANDO DE CARGA","Órdenes remotas al vehículo. La respuesta de Dacia confirmará si las acepta.");
-  LinearLayout controls=card();body.addView(controls);
-  Button start=primary("▶  INICIAR / REANUDAR CARGA");controls.addView(start);start.setOnClickListener(v->confirmChargeAction(true));
-  Button stop=secondary("Ⅱ  DETENER / PAUSAR CARGA");controls.addView(stop);stop.setOnClickListener(v->confirmChargeAction(false));
-  controls.addView(text("El control depende de que Dacia mantenga habilitado el servicio remoto para este vehículo y de que esté conectado al cargador.",10,muted,false));
-  sectionCard(body,"PROGRAMACIÓN SEMANAL DE CARGA","Se enviará una orden de inicio desde este teléfono a la hora elegida.");
-  LinearLayout schedule=card();body.addView(schedule);
-  schedule.addView(text("DÍAS",10,muted,true));LinearLayout dayRow=row();dayRow.setGravity(Gravity.CENTER);schedule.addView(dayRow);
-  String[] labels={"L","M","X","J","V","S","D"};
-  for(int i=0;i<7;i++){final int ix=i;CheckBox cb=new CheckBox(this);cb.setText(labels[i]);cb.setTextSize(11);cb.setTextColor(white);cb.setMinHeight(dp(36));cb.setButtonTintList(android.content.res.ColorStateList.valueOf(orange));cb.setChecked(chargeDays[i]);cb.setOnCheckedChangeListener((b,v)->chargeDays[ix]=v);dayRow.addView(cb,new LinearLayout.LayoutParams(0,dp(40),1));}
-  Button time=secondary(String.format("◷  HORA DE INICIO · %02d:%02d",chargeHour,chargeMinute));schedule.addView(time);time.setOnClickListener(v->new TimePickerDialog(this,(x,h,m)->{chargeHour=h;chargeMinute=m;time.setText(String.format("◷  HORA DE INICIO · %02d:%02d",h,m));},chargeHour,chargeMinute,true).show());
-  Button save=primary("GUARDAR PROGRAMACIÓN DE CARGA");schedule.addView(save);save.setOnClickListener(v->saveChargeSchedule());
-  Button disable=secondary("DESACTIVAR PROGRAMACIÓN");schedule.addView(disable);disable.setOnClickListener(v->{ChargeScheduleStore.disable(this);HistoryStore.add(this,"CARGA","Programación de carga desactivada");toast("Programación de carga desactivada.");});
-  schedule.addView(text("La programación se ejecuta localmente en el móvil, no se guarda en Dacia. El teléfono debe estar encendido y disponer de conexión a Internet a esa hora. Solo programa el inicio; no programa una hora de finalización.",10,muted,false));
-  if(!api.isLinked())body.addView(infoCard("Cuenta My Dacia","Vincula el vehículo para consultar datos y enviar órdenes reales."));
+  state.addView(text("🔋 NIVEL DE BATERÍA",12,muted,true));state.addView(text(batteryValue==null?"—":batteryValue.getText().toString(),32,white,true));
+  state.addView(text("🚗 AUTONOMÍA ESTIMADA",11,muted,true));state.addView(text(batteryRange==null?"No disponible":batteryRange.getText().toString(),18,white,true));
+  state.addView(text("⚡ ESTADO DE CARGA",11,muted,true));state.addView(text(batteryCharge==null?"Sin consultar":batteryCharge.getText().toString(),14,orange,true));
+  state.addView(text("⏱ TIEMPO RESTANTE",11,muted,true));state.addView(text(batteryTime==null?"—":batteryTime.getText().toString(),14,white,true));
+  state.addView(text("🩺 SALUD SOH",11,muted,true));state.addView(text("No publicada por el endpoint de tu Spring. No se puede deducir del porcentaje de carga.",11,muted,false));
+  Button refresh=secondary("↻ ACTUALIZAR DATOS");state.addView(refresh);refresh.setOnClickListener(v->refreshVehicleData());
+  sectionCard(body,"INFORMACIÓN TÉCNICA DISPONIBLE","Se muestran campos si Dacia los devuelve; los no soportados quedan identificados.");
+  LinearLayout extra=card();body.addView(extra);extra.addView(text("🔌 Cable conectado · estado del conector",12,white,true));extra.addView(text("Se interpreta plugStatus 0 como desconectado; 1 o 3 como conectado/estado intermedio.",10,muted,false));
+  extra.addView(text("🔋 Voltaje · temperatura · potencia instantánea",12,white,true));extra.addView(text("No aparecen en la respuesta battery-status recibida. No se inventarán ni se estimarán como lecturas reales.",10,muted,false));
+  extra.addView(text("🕒 Última actualización",12,white,true));extra.addView(text(batteryUpdated==null?"Pendiente":batteryUpdated.getText().toString(),10,muted,false));
+  sectionCard(body,"CONTROL MANUAL","Las órdenes se envían a Dacia y se muestra la respuesta real del servidor.");
+  LinearLayout controls=card();body.addView(controls);Button start=primary("▶ INICIAR / REANUDAR CARGA");controls.addView(start);start.setOnClickListener(v->confirmChargeAction(true));Button stop=secondary("Ⅱ DETENER / PAUSAR CARGA");controls.addView(stop);stop.setOnClickListener(v->confirmChargeAction(false));
+  sectionCard(body,"PROGRAMADOR SEMANAL MULTI-HORARIO","Añade tantos inicios y pausas diarios como necesites. Cada evento puede repetirse en varios días.");
+  LinearLayout schedule=card();body.addView(schedule);LinearLayout eventList=col();schedule.addView(eventList);
+  if(chargeEvents.isEmpty()){ChargeEvent first=new ChargeEvent();chargeEvents.add(first);}
+  for(int n=0;n<chargeEvents.size();n++){final ChargeEvent ev=chargeEvents.get(n);LinearLayout item=card();eventList.addView(item);LinearLayout top=row();top.setGravity(Gravity.CENTER_VERTICAL);item.addView(top);Button action=secondary(ev.start?"▶ INICIAR CARGA":"Ⅱ PAUSAR CARGA");top.addView(action,new LinearLayout.LayoutParams(0,dp(42),1));action.setOnClickListener(v->{ev.start=!ev.start;action.setText(ev.start?"▶ INICIAR CARGA":"Ⅱ PAUSAR CARGA");});Button clock=secondary(String.format("%02d:%02d",ev.hour,ev.minute));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(dp(95),dp(42));cp.leftMargin=dp(6);top.addView(clock,cp);clock.setOnClickListener(v->new TimePickerDialog(this,(x,h,m)->{ev.hour=h;ev.minute=m;clock.setText(String.format("%02d:%02d",h,m));},ev.hour,ev.minute,true).show());Button remove=secondary("✕");LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(46),dp(42));rp.leftMargin=dp(5);top.addView(remove,rp);remove.setOnClickListener(v->{chargeEvents.remove(ev);render();});LinearLayout ds=row();item.addView(ds);String[] labels={"L","M","X","J","V","S","D"};for(int j=0;j<7;j++){final int ix=j;CheckBox cb=new CheckBox(this);cb.setText(labels[j]);cb.setTextSize(10);cb.setTextColor(white);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(orange));cb.setChecked(ev.days[j]);cb.setOnCheckedChangeListener((b,val)->ev.days[ix]=val);ds.addView(cb,new LinearLayout.LayoutParams(0,dp(38),1));}}
+  Button add=secondary("+ AÑADIR HORA DE INICIO / PAUSA");schedule.addView(add);add.setOnClickListener(v->{chargeEvents.add(new ChargeEvent());render();});
+  Button save=primary("GUARDAR TODA LA SEMANA");schedule.addView(save);save.setOnClickListener(v->saveMultiChargeSchedule());
+  Button disable=secondary("DESACTIVAR TODA LA PROGRAMACIÓN");schedule.addView(disable);disable.setOnClickListener(v->{ChargeScheduleStore.disable(this);HistoryStore.add(this,"CARGA","Programación semanal desactivada");toast("Programación de carga desactivada.");});
+  schedule.addView(text("La programación se ejecuta en este móvil. Debe permanecer encendido, con conexión a Internet, permiso de alarmas y sin restricciones de batería. Las órdenes pueden fallar si el coche no está enchufado o Dacia no acepta el comando.",10,muted,false));
  }
- private void confirmChargeAction(boolean start){
-  if(!api.isLinked()){loginDialog();return;}
-  new AlertDialog.Builder(this).setTitle(start?"Iniciar carga":"Detener carga").setMessage(start?"¿Enviar a Dacia la orden de reanudar la carga?":"¿Enviar a Dacia la orden de pausar la carga?").setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",(d,w)->run(()->{String result=start?api.chargeStart():api.chargeStop();HistoryStore.add(this,"CARGA",result);return result;},res->new AlertDialog.Builder(this).setTitle("Respuesta de Dacia").setMessage(res).setPositiveButton("Aceptar",null).show())).show();
- }
- private void loadChargeSchedule(){boolean[] saved=ChargeScheduleStore.getDays(this);System.arraycopy(saved,0,chargeDays,0,7);chargeHour=ChargeScheduleStore.getHour(this);chargeMinute=ChargeScheduleStore.getMinute(this);}
- private void saveChargeSchedule(){
-  if(!api.isLinked()){loginDialog();return;}
-  boolean any=false;for(boolean d:chargeDays)any|=d;if(!any){toast("Selecciona al menos un día.");return;}
-  if(Build.VERSION.SDK_INT>=31){AlarmManager am=(AlarmManager)getSystemService(ALARM_SERVICE);if(!am.canScheduleExactAlarms()){startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));toast("Autoriza las alarmas exactas y vuelve a guardar.");return;}}
-  ChargeScheduleStore.save(this,chargeDays,chargeHour,chargeMinute);HistoryStore.add(this,"CARGA",String.format("Inicio programado · %02d:%02d",chargeHour,chargeMinute));toast("Programación de inicio de carga guardada en este móvil.");
- }
+ private void loadChargeSchedule(){chargeEvents.clear();org.json.JSONArray a=ChargeScheduleStore.getEvents(this);for(int i=0;i<a.length();i++){org.json.JSONObject o=a.optJSONObject(i);if(o==null)continue;ChargeEvent e=new ChargeEvent();e.start="start".equals(o.optString("action"));e.hour=o.optInt("hour",1);e.minute=o.optInt("minute",0);String[] ds=o.optString("days","").split(",");for(String d:ds)try{int x=Integer.parseInt(d);if(x>=0&&x<7)e.days[x]=true;}catch(Exception ignored){}chargeEvents.add(e);}}
+ private void saveMultiChargeSchedule(){if(!api.isLinked()){loginDialog();return;}if(chargeEvents.isEmpty()){toast("Añade al menos un evento.");return;}try{org.json.JSONArray arr=new org.json.JSONArray();for(ChargeEvent e:chargeEvents){StringBuilder ds=new StringBuilder();for(int i=0;i<7;i++)if(e.days[i]){if(ds.length()>0)ds.append(",");ds.append(i);}if(ds.length()==0)throw new Exception("Cada horario debe tener al menos un día seleccionado.");org.json.JSONObject o=new org.json.JSONObject();o.put("days",ds.toString());o.put("hour",e.hour);o.put("minute",e.minute);o.put("action",e.start?"start":"stop");arr.put(o);}if(Build.VERSION.SDK_INT>=31){AlarmManager am=(AlarmManager)getSystemService(ALARM_SERVICE);if(!am.canScheduleExactAlarms()){startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));toast("Autoriza las alarmas exactas y vuelve a guardar.");return;}}ChargeScheduleStore.save(this,arr);HistoryStore.add(this,"CARGA","Programación semanal guardada · "+arr.length()+" eventos");toast("Programación semanal guardada.");}catch(Exception e){toast(e.getMessage());}}
  private void climatePage(LinearLayout body){
   sectionCard(body,"CONTROL REMOTO DEL HABITÁCULO","Órdenes reales enviadas a Dacia");
   LinearLayout c=card();body.addView(c);c.addView(text("CLIMATIZACIÓN",16,white,true));c.addView(text("Puedes encender o detener la climatización de forma remota.",11,muted,false));
@@ -215,6 +209,15 @@ public class MainActivity extends Activity {
     return result;
    },res->new AlertDialog.Builder(this).setTitle("Respuesta de Dacia").setMessage(res).setPositiveButton("Aceptar",null).show())).show();
  }
+ private void mapPage(LinearLayout body){
+  sectionCard(body,"MAPA DEL VEHÍCULO","Última ubicación GPS comunicada por Dacia");
+  LinearLayout info=card();body.addView(info);info.addView(text("📍 POSICIÓN DEL VEHÍCULO",13,white,true));TextView coords=text("Consultando ubicación…",11,muted,false);info.addView(coords);
+  WebView map=new WebView(this);map.getSettings().setJavaScriptEnabled(false);map.setWebViewClient(new WebViewClient());LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,dp(360));mp.topMargin=dp(10);body.addView(map,mp);
+  Button refresh=primary("↻ ACTUALIZAR UBICACIÓN");body.addView(refresh);refresh.setOnClickListener(v->loadMapLocation(coords,map));
+  Button external=secondary("ABRIR EN GOOGLE MAPS");body.addView(external);external.setOnClickListener(v->{String value=(String)coords.getTag();if(value!=null&&!value.isEmpty())try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("geo:"+value+"?q="+value+"(Dacia%20Spring)")));}catch(Exception e){toast("No se pudo abrir Google Maps.");}else toast("Todavía no hay coordenadas disponibles.");});
+  loadMapLocation(coords,map);
+ }
+ private void loadMapLocation(TextView coords,WebView map){if(!api.isLinked()){coords.setText("Vincula My Dacia para consultar la ubicación.");return;}io.execute(()->{try{org.json.JSONObject snap=api.vehicleSnapshot();org.json.JSONObject loc=snap.optJSONObject("location");org.json.JSONObject resp=loc==null?null:loc.optJSONObject("response");org.json.JSONObject a=nestedAttributes(resp);if(a==null)throw new Exception(loc==null?"Dacia no devolvió ubicación":loc.optString("error","Ubicación no disponible"));String lat=firstString(a,"gpsLatitude"),lon=firstString(a,"gpsLongitude");if(lat.isEmpty()||lon.isEmpty())throw new Exception("Dacia no devolvió coordenadas GPS.");String point=lat+","+lon;runOnUiThread(()->{coords.setText(point+"\nÚltima actualización: "+firstString(a,"lastUpdateTime"));coords.setTag(point);map.loadUrl("https://maps.google.com/maps?q="+lat+","+lon+"&z=16&output=embed");});}catch(Exception e){runOnUiThread(()->coords.setText("Ubicación no disponible: "+e.getMessage()));}});}
  private void mediaPage(LinearLayout body){
   sectionCard(body,"MEDIA NAV EVOLUTION","Sistema multimedia del Dacia Spring Comfort Plus 2022");
   body.addView(infoCard("Mapas GPS","Las actualizaciones oficiales de cartografía se gestionan con Dacia Map Update y el procedimiento USB compatible con el equipo."));
