@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
   Button save=primary("GUARDAR PROGRAMACIÓN");save.setTextSize(10);save.setLayoutParams(new LinearLayout.LayoutParams(0,dp(44),1));sa.addView(save);save.setOnClickListener(v->saveSchedule());
   Button disable=secondary("DESACTIVAR HORARIO");disable.setTextSize(10);LinearLayout.LayoutParams dlp=new LinearLayout.LayoutParams(0,dp(44),1);dlp.leftMargin=dp(7);disable.setLayoutParams(dlp);sa.addView(disable);disable.setOnClickListener(v->{ScheduleStore.disable(this);toast("Programación desactivada");});
   LinearLayout footer=col();footer.setGravity(Gravity.CENTER);footer.setPadding(0,dp(10),0,dp(4));content.addView(footer);footer.addView(text("BREYDE SPRING · Control independiente para Dacia Spring 2022",9,muted,false));
+   footer.addView(text("v"+BuildConfig.VERSION_NAME+"  ·  BUILD "+BuildConfig.VERSION_CODE,9,orange,true));
   addNav();
   if(api.isLinked())refreshVehicleData();
  }
@@ -114,6 +115,7 @@ public class MainActivity extends Activity {
   LinearLayout head=row();head.setGravity(Gravity.CENTER_VERTICAL);root.addView(head,new LinearLayout.LayoutParams(-1,dp(52)));
   LinearLayout titles=col();head.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
   titles.addView(text("BREYDE SPRING",10,orange,true));
+   titles.addView(text("VERSIÓN "+BuildConfig.VERSION_NAME+" · COMPILACIÓN "+BuildConfig.VERSION_CODE,9,muted,true));
   String[] pageNames={"INICIO","BATERÍA Y CARGA","CLIMATIZACIÓN","VEHÍCULO","MEDIA NAV","CUENTA","HISTORIAL","MAPA","CONTRATOS Y GARANTÍAS","DATOS Y SERVICIOS"};
   titles.addView(text(pageNames[currentTab],21,white,true));
   TextView state=text(api.isLinked()?"● CONECTADO":"○ SIN VINCULAR",9,api.isLinked()?green:muted,true);head.addView(state);
