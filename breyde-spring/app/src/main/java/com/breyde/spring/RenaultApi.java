@@ -170,6 +170,11 @@ public final class RenaultApi {
     capture(out,"location",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/location?country=ES"));
     capture(out,"lockStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/lock-status?country=ES"));
     capture(out,"tyrePressure",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/pressure?country=ES"));
+    capture(out,"contracts",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/vehicles/"+enc(vin)+"/contracts?country=ES&connectedServicesContracts=true&warranty=true&warrantyMaintenanceContracts=true"));
+    capture(out,"maintenanceHistory",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/maintenance-history?country=ES"));
+    capture(out,"upcomingMaintenance",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/upcoming-maintenance?country=ES"));
+    capture(out,"maintenanceBooklet",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/digital-maintenance-booklet?country=ES"));
+    capture(out,"batteryCertificate",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/batteries-certificates?country=ES"));
     return out;
   }
   private interface JsonCall { JSONObject run() throws Exception; }
