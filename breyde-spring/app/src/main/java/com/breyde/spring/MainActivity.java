@@ -11,12 +11,12 @@ import android.widget.*;
 import android.net.Uri;
 import android.provider.Settings;
 import java.util.concurrent.*;
-import org.json.JSONObject;
+import org.json.JSONObject;\nimport org.json.JSONArray;
 
 public class MainActivity extends Activity {
  private final int bg=Color.rgb(12,17,25), panel=Color.rgb(25,34,45), panel2=Color.rgb(34,44,57), orange=Color.rgb(255,112,32), white=Color.WHITE, muted=Color.rgb(158,172,188), green=Color.rgb(65,210,139);
  private final boolean[] days={false,true,true,true,true,true,false};
- private int hour=8,minute=0;
+ private int hour=8,minute=0,targetTemperature=20;
  private LinearLayout root;
  private TextView status,vehicleName,linkState,batteryValue,batteryRange,batteryCharge,batteryTime,batteryUpdated,climateStatus;
  private BatteryRing batteryProgress;
@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
  private boolean refreshing=false;
  private int currentTab=0;
 
- @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);api=new RenaultApi(this);render();askNotifications();}
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);api=new RenaultApi(this);loadScheduleSettings();render();askNotifications();}
  @Override protected void onResume(){super.onResume();if(api!=null&&api.isLinked())refreshVehicleData();}
  private void askNotifications(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},8);}
 
@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
   TextView snow=text("❄",23,Color.rgb(130,190,235),true);snow.setPadding(dp(8),dp(3),dp(8),dp(3));snow.setBackground(solid(panel2,10));ch.addView(snow);
   LinearLayout ct=col();ct.setPadding(dp(10),0,0,0);ch.addView(ct);ct.addView(text("CLIMATIZACIÓN",15,white,true));ct.addView(text("Control remoto del habitáculo",11,muted,false));
   climateStatus=text("Estado actual: consulta pendiente",10,muted,false);climate.addView(climateStatus);
-  LinearLayout ca=row();LinearLayout.LayoutParams cap=new LinearLayout.LayoutParams(-1,dp(44));cap.topMargin=dp(4);climate.addView(ca,cap);
+  Button homeTemp=secondary("TEMPERATURA OBJETIVO · "+targetTemperature+" °C");homeTemp.setTextSize(10);climate.addView(homeTemp);homeTemp.setOnClickListener(v->temperatureDialog());\n  LinearLayout ca=row();LinearLayout.LayoutParams cap=new LinearLayout.LayoutParams(-1,dp(44));cap.topMargin=dp(4);climate.addView(ca,cap);
   Button start=primary("ENCENDER CLIMATIZACIÓN");start.setTextSize(10);start.setPadding(0,0,0,0);start.setLayoutParams(new LinearLayout.LayoutParams(0,dp(44),1));ca.addView(start);start.setOnClickListener(v->confirmAction(true));
   Button stop=secondary("DETENER CLIMATIZACIÓN");stop.setTextSize(10);stop.setPadding(0,0,0,0);LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(0,dp(44),1);slp.leftMargin=dp(7);stop.setLayoutParams(slp);ca.addView(stop);stop.setOnClickListener(v->confirmAction(false));
   gapIn(content,8);
@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
  }
  private void addNav(){
   LinearLayout nav=row();nav.setGravity(Gravity.CENTER);nav.setBackground(solid(Color.rgb(17,25,35),14));LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,dp(58));np.topMargin=dp(5);root.addView(nav,np);
-  String[] icons={"⌂","🚘","▦","♙"};String[] names={"INICIO","COCHE","AGENDA","CUENTA"};int[] tabs={0,3,2,5};
+  String[] icons={"⌂","🚘","❄","▦","☷","♙"};String[] names={"INICIO","COCHE","CLIMA","AGENDA","HISTORIAL","CUENTA"};int[] tabs={0,3,2,1,6,5};
   for(int i=0;i<tabs.length;i++){final int ix=tabs[i];LinearLayout cell=col();cell.setGravity(Gravity.CENTER);nav.addView(cell,new LinearLayout.LayoutParams(0,-1,1));TextView ico=text(icons[i],19,ix==currentTab?orange:muted,true);ico.setGravity(Gravity.CENTER);cell.addView(ico);TextView label=text(names[i],9,ix==currentTab?orange:muted,true);label.setGravity(Gravity.CENTER);cell.addView(label);cell.setOnClickListener(v->{currentTab=ix;render();});}
  }
  private void renderSection(){
@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
   LinearLayout head=row();head.setGravity(Gravity.CENTER_VERTICAL);root.addView(head,new LinearLayout.LayoutParams(-1,dp(52)));
   LinearLayout titles=col();head.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
   titles.addView(text("BREYDE SPRING",10,orange,true));
-  String[] pageNames={"INICIO","ENERGÍA","CLIMATIZACIÓN","VEHÍCULO","MEDIA NAV","CUENTA"};
+  String[] pageNames={"INICIO","ENERGÍA","CLIMATIZACIÓN","VEHÍCULO","MEDIA NAV","CUENTA","HISTORIAL"};
   titles.addView(text(pageNames[currentTab],21,white,true));
   TextView state=text(api.isLinked()?"● CONECTADO":"○ SIN VINCULAR",9,api.isLinked()?green:muted,true);head.addView(state);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -108,7 +108,7 @@ public class MainActivity extends Activity {
   else if(currentTab==2)climatePage(body);
   else if(currentTab==3)vehiclePage(body);
   else if(currentTab==4)mediaPage(body);
-  else if(currentTab==5)accountPage(body);
+  else if(currentTab==5)accountPage(body);\n  else if(currentTab==6)historyPage(body);
   addNav();
  }
  private void energyPage(LinearLayout body){
@@ -124,13 +124,13 @@ public class MainActivity extends Activity {
   LinearLayout c=card();body.addView(c);c.addView(text("CLIMATIZACIÓN",16,white,true));c.addView(text("Puedes encender o detener la climatización de forma remota.",11,muted,false));
   Button start=primary("ENCENDER CLIMATIZACIÓN");c.addView(start);start.setOnClickListener(v->confirmAction(true));
   Button stop=secondary("DETENER CLIMATIZACIÓN");c.addView(stop);stop.setOnClickListener(v->confirmAction(false));
-  c.addView(text("La temperatura objetivo actual de la orden es 20 °C.",10,muted,false));
+  Button temp=secondary("TEMPERATURA OBJETIVO · "+targetTemperature+" °C");c.addView(temp);temp.setOnClickListener(v->temperatureDialog());
   sectionCard(body,"PROGRAMACIÓN SEMANAL","Automatización de encendido guardada en el dispositivo");
   LinearLayout s=card();body.addView(s);String[] ds={"L","M","X","J","V","S","D"};LinearLayout daysRow=row();s.addView(daysRow);
   for(int i=0;i<7;i++){final int ix=i;CheckBox cb=new CheckBox(this);cb.setText(ds[i]);cb.setTextColor(white);cb.setTextSize(11);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(orange));cb.setChecked(days[ix]);cb.setOnCheckedChangeListener((b,v)->days[ix]=v);daysRow.addView(cb,new LinearLayout.LayoutParams(0,dp(42),1));}
   Button time=secondary(String.format("HORA DE ENCENDIDO · %02d:%02d",hour,minute));s.addView(time);time.setOnClickListener(v->new TimePickerDialog(this,(x,h,m)->{hour=h;minute=m;time.setText(String.format("HORA DE ENCENDIDO · %02d:%02d",h,m));},hour,minute,true).show());
   Button save=primary("GUARDAR PROGRAMACIÓN");s.addView(save);save.setOnClickListener(v->saveSchedule());
-  Button off=secondary("DESACTIVAR HORARIO");s.addView(off);off.setOnClickListener(v->{ScheduleStore.disable(this);toast("Programación desactivada");});
+  Button off=secondary("DESACTIVAR HORARIO");s.addView(off);off.setOnClickListener(v->{ScheduleStore.disable(this);HistoryStore.add(this,"PROGRAMACIÓN","Horario semanal desactivado");toast("Programación desactivada");});
   s.addView(text("La programación necesita que el móvil tenga conexión a Internet y permiso para alarmas exactas.",10,muted,false));
  }
  private void vehiclePage(LinearLayout body){
@@ -221,12 +221,16 @@ public class MainActivity extends Activity {
  }
  private void confirmAction(boolean start){
   if(!api.isLinked()){loginDialog();return;}
-  new AlertDialog.Builder(this).setTitle(start?"Encender climatización":"Detener climatización").setMessage(start?"¿Enviar ahora la orden de encendido a tu Dacia Spring?":"¿Enviar la orden para detener la climatización?").setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",(d,w)->run(()->start?api.hvacStart():api.hvacStop(),res->new AlertDialog.Builder(this).setTitle("BREYDE SPRING").setMessage(res).setPositiveButton("Aceptar",null).show())).show();
+  new AlertDialog.Builder(this).setTitle(start?"Encender climatización":"Detener climatización").setMessage(start?"¿Enviar ahora la orden real a tu Dacia Spring a "+targetTemperature+" °C?":"¿Enviar la orden para detener la climatización?").setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",(d,w)->run(()->sendClimateAction(start),res->new AlertDialog.Builder(this).setTitle("BREYDE SPRING").setMessage(res).setPositiveButton("Aceptar",null).show())).show();
  }
+ private void loadScheduleSettings(){boolean[] saved=ScheduleStore.getDays(this);System.arraycopy(saved,0,days,0,7);hour=ScheduleStore.getHour(this);minute=ScheduleStore.getMinute(this);targetTemperature=ScheduleStore.getTemperature(this);}
+ private void temperatureDialog(){NumberPicker picker=new NumberPicker(this);picker.setMinValue(16);picker.setMaxValue(30);picker.setValue(targetTemperature);new AlertDialog.Builder(this).setTitle("Temperatura objetivo").setMessage("Selecciona la temperatura de climatización (16–30 °C). Se enviará a Dacia al encender.").setView(picker).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{targetTemperature=picker.getValue();HistoryStore.add(this,"CLIMATIZACIÓN","Temperatura objetivo ajustada a "+targetTemperature+" °C");render();}).show();}
+ private String sendClimateAction(boolean start)throws Exception{String result=start?api.hvacStart(targetTemperature):api.hvacStop();HistoryStore.add(this,"CLIMATIZACIÓN",result+(start?" · "+targetTemperature+" °C":""));return result;}
+ private void historyPage(LinearLayout body){sectionCard(body,"HISTORIAL DE ACTIVIDAD","Órdenes y cambios guardados en este dispositivo");JSONArray items=HistoryStore.get(this);if(items.length()==0)body.addView(infoCard("Todavía no hay actividad","Las órdenes enviadas y los cambios de programación aparecerán aquí."));for(int i=items.length()-1;i>=0;i--){JSONObject item=items.optJSONObject(i);if(item!=null){LinearLayout c=card();body.addView(c);c.addView(text(item.optString("title","ACTIVIDAD"),12,orange,true));c.addView(text(item.optString("detail",""),12,white,false));c.addView(text(item.optString("time",""),9,muted,false));}}Button clear=secondary("BORRAR HISTORIAL LOCAL");body.addView(clear);clear.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Borrar historial").setMessage("Se eliminará el historial guardado en este teléfono.").setNegativeButton("Cancelar",null).setPositiveButton("Borrar",(d,w)->{HistoryStore.clear(this);render();}).show());}
  private void saveSchedule(){
   if(!api.isLinked()){loginDialog();return;}
   if(Build.VERSION.SDK_INT>=31){AlarmManager am=(AlarmManager)getSystemService(ALARM_SERVICE);if(!am.canScheduleExactAlarms()){startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));toast("Autoriza las alarmas exactas y vuelve a guardar.");return;}}
-  ScheduleStore.save(this,days,hour,minute);toast("Programación semanal guardada.");
+  ScheduleStore.save(this,days,hour,minute,targetTemperature);HistoryStore.add(this,"PROGRAMACIÓN",String.format("Guardada · %02d:%02d · %d °C",hour,minute,targetTemperature));toast("Programación semanal guardada.");
  }
  private interface Work{String go()throws Exception;}private interface Done{void ok(String s);}
  private void run(Work w,Done d){toast("Conectando con Dacia…");io.execute(()->{try{String s=w.go();runOnUiThread(()->d.ok(s));}catch(Exception e){runOnUiThread(()->new AlertDialog.Builder(this).setTitle("BREYDE SPRING").setMessage(e.getMessage()==null?"No se pudo completar la operación.":e.getMessage()).setPositiveButton("Aceptar",null).show());}});}
