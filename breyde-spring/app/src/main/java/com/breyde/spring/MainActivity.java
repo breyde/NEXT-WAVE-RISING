@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private boolean refreshing=false;
  private int currentTab=0;
- private TextView vehicleRawData;
+ private TextView vehicleRawData;\n private LinearLayout vehicleMetrics;
  private boolean vehicleLoading=false;
 
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);api=new RenaultApi(this);loadScheduleSettings();render();askNotifications();}
@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
   LinearLayout bm=row();bm.setGravity(Gravity.CENTER_VERTICAL);battery.addView(bm);
   FrameLayout ring=new FrameLayout(this);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(92),dp(92));rp.rightMargin=dp(13);bm.addView(ring,rp);
   batteryProgress=new BatteryRing(this);ring.addView(batteryProgress,new FrameLayout.LayoutParams(dp(84),dp(84),Gravity.CENTER));
-  TextView batteryIcon=text("▣",27,green,true);batteryIcon.setGravity(Gravity.CENTER);ring.addView(batteryIcon,new FrameLayout.LayoutParams(-1,-1));
+  BatteryGlyph batteryIcon=new BatteryGlyph(this);ring.addView(batteryIcon,new FrameLayout.LayoutParams(dp(34),dp(44),Gravity.CENTER));
   LinearLayout bi=col();bm.addView(bi,new LinearLayout.LayoutParams(0,-2,1));
   batteryValue=text("— %",32,white,true);bi.addView(batteryValue);
   batteryCharge=text("NO ESTÁ CARGANDO",11,orange,true);bi.addView(batteryCharge);
@@ -203,9 +203,14 @@ public class MainActivity extends Activity {
   private int level=-1;
   BatteryRing(Context c){super(c);setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
   void setLevel(int value){level=value;invalidate();}
-  @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);float w=getWidth(),h=getHeight(),cx=w/2,cy=h/2,r=Math.min(w,h)*.42f;p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(dp(7));p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setColor(Color.rgb(53,69,81));canvas.drawArc(cx-r,cy-r,cx+r,cy+r,-90,360,false,p);if(level>=0){p.setColor(green);canvas.drawArc(cx-r,cy-r,cx+r,cy+r,-90,360f*Math.max(0,Math.min(100,level))/100f,false,p);}}
+  @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);float w=getWidth(),h=getHeight(),cx=w/2,cy=h/2,r=Math.min(w,h)*.42f;p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(dp(7));p.setStrokeCap(android.graphics.Paint.Cap.ROUND);p.setColor(Color.rgb(53,69,81));canvas.drawArc(cx-r,cy-r,cx+r,cy+r,-90,360,false,p);if(level>=0){p.setColor(level<20?Color.rgb(239,75,75):(level<50?Color.rgb(244,174,55):green));canvas.drawArc(cx-r,cy-r,cx+r,cy+r,-90,360f*Math.max(0,Math.min(100,level))/100f,false,p);}}
  }
 
+ private class BatteryGlyph extends View {
+  private final android.graphics.Paint paint=new android.graphics.Paint(3);private int level=-1;
+  BatteryGlyph(Context c){super(c);}void setLevel(int v){level=v;invalidate();}
+  @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);float w=getWidth(),h=getHeight(),left=w*.16f,top=h*.13f,right=w*.84f,bottom=h*.91f;float capW=w*.30f,capH=h*.10f;paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(Color.rgb(205,216,225));canvas.drawRoundRect(w*.35f,top-capH,right-capW*.3f,top+dp(2),dp(3),dp(3),paint);paint.setStyle(android.graphics.Paint.Style.STROKE);paint.setStrokeWidth(dp(2));paint.setColor(Color.rgb(205,216,225));canvas.drawRoundRect(left,top,right,bottom,dp(5),dp(5),paint);if(level>=0){int color=level<20?Color.rgb(239,75,75):(level<50?Color.rgb(244,174,55):Color.rgb(65,210,139));paint.setStyle(android.graphics.Paint.Style.FILL);paint.setColor(color);float innerTop=top+dp(4),innerBottom=bottom-dp(4);float available=innerBottom-innerTop;float fill=available*Math.max(0,Math.min(100,level))/100f;canvas.drawRoundRect(left+dp(4),innerBottom-fill,right-dp(4),innerBottom,dp(2),dp(2),paint);}}
+ }
  private LinearLayout card(){LinearLayout l=col();l.setPadding(dp(16),dp(15),dp(16),dp(15));l.setBackground(gradient(new int[]{panel,Color.rgb(22,30,40)},18));return l;}
  private void loadCarImage(ImageView target){
   io.execute(()->{try{
@@ -225,20 +230,27 @@ public class MainActivity extends Activity {
   if(!api.isLinked()||refreshing)return;refreshing=true;
   if(batteryUpdated!=null)batteryUpdated.setText("Consultando datos reales de Dacia…");
   io.execute(()->{try{
-   JSONObject data=api.batteryStatus();JSONObject a=data.optJSONObject("attributes");if(a==null)a=data;
-   int level=firstInt(a,"batteryLevel","stateOfCharge","chargeLevel","soc");
-   int range=firstInt(a,"batteryAutonomy","batteryRange","autonomy","range");
-   int remaining=firstInt(a,"chargingRemainingTime","remainingChargingTime","chargingTime");
-   String charge=firstString(a,"chargingStatus","batteryStatus","chargingState","plugStatus");
-   boolean isCharging=(charge.toLowerCase().contains("charg")&&!charge.toLowerCase().contains("not"))||charge.equals("1");
-   boolean plugged=charge.toLowerCase().contains("plug")||charge.toLowerCase().contains("connected")||charge.equals("1");
-   String stamp=firstString(a,"timestamp","lastUpdateTime","updatedAt");
+   JSONObject response=api.batteryStatus();JSONObject data=response.optJSONObject("data");JSONObject a=data==null?response:data.optJSONObject("attributes");if(a==null)a=response.optJSONObject("attributes");if(a==null)throw new Exception("Dacia devolvió una respuesta sin atributos de batería.");
+   int level=firstInt(a,"batteryLevel");
+   int range=firstInt(a,"batteryAutonomy");
+   int remaining=firstInt(a,"chargingRemainingTime");
+   int plug=firstInt(a,"plugStatus");
+   double charging=firstDouble(a,"chargingStatus");
+   String stamp=firstString(a,"timestamp","chargingRemainingTimeLastUpdateDateTime");
+   final String state;
+   if(plug==0)state="DESCONECTADO";
+   else if(charging==1.0)state="⚡ CARGANDO";
+   else if(charging==0.0)state="CONECTADO · SIN CARGA";
+   else if(charging==-1.0)state="ERROR DE CARGA";
+   else state="ESTADO NO RECONOCIDO ("+charging+")";
+   final boolean chargingNow=plug==1&&charging==1.0;
    runOnUiThread(()->{
-    if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"— %");batteryProgress.setLevel(level);batteryCharge.setText(isCharging?"⚡  CARGANDO":(plugged?"🔌  CONECTADO · SIN CARGA":"○  NO ESTÁ CARGANDO"));batteryRange.setText(range>=0?range+" km":"No disponible");batteryTime.setText(remaining>0?(remaining/60)+" h "+(remaining%60)+" min":"No disponible");batteryUpdated.setText(stamp.isEmpty()?"Datos consultados en Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));}
+    if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Calculando…":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));}
     refreshing=false;
    });
-  }catch(Exception e){runOnUiThread(()->{if(batteryUpdated!=null)batteryUpdated.setText("Dacia no facilitó los datos de batería: "+(e.getMessage()==null?"error de conexión":e.getMessage()));refreshing=false;});}});
+  }catch(Exception e){runOnUiThread(()->{if(batteryUpdated!=null)batteryUpdated.setText("No se pudieron consultar los datos: "+(e.getMessage()==null?"error de conexión":e.getMessage()));refreshing=false;});}});
  }
+ private double firstDouble(JSONObject j,String... keys){for(String k:keys){Object v=j.opt(k);if(v instanceof Number)return ((Number)v).doubleValue();if(v instanceof String)try{return Double.parseDouble((String)v);}catch(Exception ignored){}}return Double.NaN;}
  private int firstInt(JSONObject j,String... keys){for(String k:keys){Object v=j.opt(k);if(v instanceof Number)return ((Number)v).intValue();if(v instanceof String)try{return (int)Double.parseDouble((String)v);}catch(Exception ignored){}}return -1;}
  private String firstString(JSONObject j,String... keys){for(String k:keys){Object v=j.opt(k);if(v!=null&&!JSONObject.NULL.equals(v)){String s=String.valueOf(v);if(!s.isEmpty()&&!s.equals("-1"))return s;}}return "";}
  private void loginDialog(){
