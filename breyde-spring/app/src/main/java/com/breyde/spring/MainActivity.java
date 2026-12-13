@@ -7,6 +7,8 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.view.*;
 import android.widget.*;
+import android.net.Uri;
+import android.provider.Settings;
 import java.util.concurrent.*;
 
 public class MainActivity extends Activity {
@@ -24,7 +26,7 @@ public class MainActivity extends Activity {
   gap(20);root.addView(txt("PROGRAMACIÓN SEMANAL",17,white,true));root.addView(txt("A la hora elegida, BREYDE enviará la orden de climatización al vehículo. El móvil debe tener conexión a Internet y no estar restringido en segundo plano.",13,muted,false));
   LinearLayout row=new LinearLayout(this);String[] ns={"L","M","X","J","V","S","D"};for(int i=0;i<7;i++){final int ix=i;CheckBox cb=new CheckBox(this);cb.setText(ns[i]);cb.setTextColor(white);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(orange));cb.setChecked(days[i]);cb.setOnCheckedChangeListener((x,c)->days[ix]=c);row.addView(cb,new LinearLayout.LayoutParams(0,-2,1));}root.addView(row);
   Button time=button("HORA · 08:00");root.addView(time);time.setOnClickListener(v->new TimePickerDialog(this,(x,h,m)->{hour=h;minute=m;time.setText(String.format("HORA · %02d:%02d",h,m));},hour,minute,true).show());
-  Button save=button("GUARDAR Y ACTIVAR");root.addView(save);save.setOnClickListener(v->{ScheduleStore.save(this,days,hour,minute);toast("Programación semanal activada");});
+  Button save=button("GUARDAR Y ACTIVAR");root.addView(save);save.setOnClickListener(v->{if(Build.VERSION.SDK_INT>=31){AlarmManager am=(AlarmManager)getSystemService(ALARM_SERVICE);if(!am.canScheduleExactAlarms()){startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));toast("Autoriza las alarmas exactas y vuelve a pulsar Guardar.");return;}}ScheduleStore.save(this,days,hour,minute);toast("Programación semanal activada");});
   Button off=button("DESACTIVAR PROGRAMACIÓN");root.addView(off);off.setOnClickListener(v->{ScheduleStore.disable(this);toast("Programación desactivada");});
   gap(22);root.addView(txt("BREYDE SPRING  ·  2022",11,muted,false));
  }
