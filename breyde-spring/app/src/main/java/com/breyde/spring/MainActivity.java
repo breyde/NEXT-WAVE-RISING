@@ -20,7 +20,7 @@ public class MainActivity extends Activity {
  private int hour=8,minute=0,targetTemperature=20;
  private LinearLayout root;
  private TextView status,vehicleName,linkState,batteryValue,batteryRange,batteryCharge,batteryTime,batteryUpdated,climateStatus;
- private BatteryRing batteryProgress;
+ private BatteryRing batteryProgress;\n private BatteryGlyph batteryGlyph;\n private final boolean[] chargeDays={false,true,true,true,true,true,false};\n private int chargeHour=1,chargeMinute=0;
  private RenaultApi api;
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private boolean refreshing=false;
@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
  private TextView vehicleRawData;\n private LinearLayout vehicleMetrics;
  private boolean vehicleLoading=false;
 
- @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);api=new RenaultApi(this);loadScheduleSettings();render();askNotifications();}
+ @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);api=new RenaultApi(this);loadScheduleSettings();loadChargeSchedule();render();askNotifications();}
  @Override protected void onResume(){super.onResume();if(api!=null&&api.isLinked())refreshVehicleData();}
  private void askNotifications(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},8);}
 
@@ -56,7 +56,7 @@ public class MainActivity extends Activity {
   LinearLayout bm=row();bm.setGravity(Gravity.CENTER_VERTICAL);battery.addView(bm);
   FrameLayout ring=new FrameLayout(this);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(92),dp(92));rp.rightMargin=dp(13);bm.addView(ring,rp);
   batteryProgress=new BatteryRing(this);ring.addView(batteryProgress,new FrameLayout.LayoutParams(dp(84),dp(84),Gravity.CENTER));
-  BatteryGlyph batteryIcon=new BatteryGlyph(this);ring.addView(batteryIcon,new FrameLayout.LayoutParams(dp(34),dp(44),Gravity.CENTER));
+  batteryGlyph=new BatteryGlyph(this);ring.addView(batteryGlyph,new FrameLayout.LayoutParams(dp(34),dp(44),Gravity.CENTER));
   LinearLayout bi=col();bm.addView(bi,new LinearLayout.LayoutParams(0,-2,1));
   batteryValue=text("— %",32,white,true);bi.addView(batteryValue);
   batteryCharge=text("NO ESTÁ CARGANDO",11,orange,true);bi.addView(batteryCharge);
@@ -117,12 +117,41 @@ public class MainActivity extends Activity {
   addNav();
  }
  private void energyPage(LinearLayout body){
-  sectionCard(body,"BATERÍA Y CARGA","Datos de batería facilitados por Dacia");
-  LinearLayout c=card();body.addView(c);c.addView(text("NIVEL DE BATERÍA",11,muted,true));c.addView(text(batteryValue==null?"Consulta desde Inicio":batteryValue.getText().toString(),30,white,true));c.addView(text("AUTONOMÍA ESTIMADA",10,muted,true));c.addView(text(batteryRange==null?"No disponible":batteryRange.getText().toString(),18,white,true));c.addView(text("ESTADO DE CARGA",10,muted,true));c.addView(text(batteryCharge==null?"No consultado":batteryCharge.getText().toString(),13,orange,true));c.addView(text("TIEMPO RESTANTE",10,muted,true));c.addView(text(batteryTime==null?"No disponible":batteryTime.getText().toString(),15,white,true));
-  Button refresh=primary("ACTUALIZAR DATOS DE DACIA");c.addView(refresh);refresh.setOnClickListener(v->refreshVehicleData());
-  sectionCard(body,"PROGRAMACIÓN DE CARGA","La API debe confirmar disponibilidad para este Spring antes de activar controles.");
-  body.addView(infoCard("Carga programada","Consulta de horarios y modo de carga: pendiente de validar para el vehículo. No se enviará ninguna orden hasta confirmar compatibilidad."));
-  if(api.isLinked())refreshVehicleData();else body.addView(infoCard("Cuenta sin vincular","Vincula My Dacia desde Cuenta para consultar la información real."));
+  sectionCard(body,"ENERGÍA Y CARGA","Control remoto de carga del Dacia Spring");
+  LinearLayout state=card();body.addView(state);
+  state.addView(text("🔋  NIVEL DE BATERÍA",13,white,true));
+  state.addView(text(batteryValue==null?"—":batteryValue.getText().toString(),30,white,true));
+  state.addView(text("🚗  AUTONOMÍA ESTIMADA",11,muted,true));state.addView(text(batteryRange==null?"No disponible":batteryRange.getText().toString(),17,white,true));
+  state.addView(text("⚡  ESTADO DE CARGA",11,muted,true));state.addView(text(batteryCharge==null?"Sin consultar":batteryCharge.getText().toString(),13,orange,true));
+  state.addView(text("⏱  TIEMPO RESTANTE",11,muted,true));state.addView(text(batteryTime==null?"—":batteryTime.getText().toString(),14,white,true));
+  state.addView(text("🩺  SALUD DE LA BATERÍA (SOH)",11,muted,true));state.addView(text("No disponible: Dacia no devuelve SOH en la respuesta recibida. El 52% es nivel de carga, no salud.",11,muted,false));
+  Button refresh=secondary("↻  ACTUALIZAR DATOS");state.addView(refresh);refresh.setOnClickListener(v->refreshVehicleData());
+  sectionCard(body,"MANDO DE CARGA","Órdenes remotas al vehículo. La respuesta de Dacia confirmará si las acepta.");
+  LinearLayout controls=card();body.addView(controls);
+  Button start=primary("▶  INICIAR / REANUDAR CARGA");controls.addView(start);start.setOnClickListener(v->confirmChargeAction(true));
+  Button stop=secondary("Ⅱ  DETENER / PAUSAR CARGA");controls.addView(stop);stop.setOnClickListener(v->confirmChargeAction(false));
+  controls.addView(text("El control depende de que Dacia mantenga habilitado el servicio remoto para este vehículo y de que esté conectado al cargador.",10,muted,false));
+  sectionCard(body,"PROGRAMACIÓN SEMANAL DE CARGA","Se enviará una orden de inicio desde este teléfono a la hora elegida.");
+  LinearLayout schedule=card();body.addView(schedule);
+  schedule.addView(text("DÍAS",10,muted,true));LinearLayout dayRow=row();dayRow.setGravity(Gravity.CENTER);schedule.addView(dayRow);
+  String[] labels={"L","M","X","J","V","S","D"};
+  for(int i=0;i<7;i++){final int ix=i;CheckBox cb=new CheckBox(this);cb.setText(labels[i]);cb.setTextSize(11);cb.setTextColor(white);cb.setMinHeight(dp(36));cb.setButtonTintList(android.content.res.ColorStateList.valueOf(orange));cb.setChecked(chargeDays[i]);cb.setOnCheckedChangeListener((b,v)->chargeDays[ix]=v);dayRow.addView(cb,new LinearLayout.LayoutParams(0,dp(40),1));}
+  Button time=secondary(String.format("◷  HORA DE INICIO · %02d:%02d",chargeHour,chargeMinute));schedule.addView(time);time.setOnClickListener(v->new TimePickerDialog(this,(x,h,m)->{chargeHour=h;chargeMinute=m;time.setText(String.format("◷  HORA DE INICIO · %02d:%02d",h,m));},chargeHour,chargeMinute,true).show());
+  Button save=primary("GUARDAR PROGRAMACIÓN DE CARGA");schedule.addView(save);save.setOnClickListener(v->saveChargeSchedule());
+  Button disable=secondary("DESACTIVAR PROGRAMACIÓN");schedule.addView(disable);disable.setOnClickListener(v->{ChargeScheduleStore.disable(this);HistoryStore.add(this,"CARGA","Programación de carga desactivada");toast("Programación de carga desactivada.");});
+  schedule.addView(text("La programación se ejecuta localmente en el móvil, no se guarda en Dacia. El teléfono debe estar encendido y disponer de conexión a Internet a esa hora. Solo programa el inicio; no programa una hora de finalización.",10,muted,false));
+  if(!api.isLinked())body.addView(infoCard("Cuenta My Dacia","Vincula el vehículo para consultar datos y enviar órdenes reales."));
+ }
+ private void confirmChargeAction(boolean start){
+  if(!api.isLinked()){loginDialog();return;}
+  new AlertDialog.Builder(this).setTitle(start?"Iniciar carga":"Detener carga").setMessage(start?"¿Enviar a Dacia la orden de reanudar la carga?":"¿Enviar a Dacia la orden de pausar la carga?").setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",(d,w)->run(()->{String result=start?api.chargeStart():api.chargeStop();HistoryStore.add(this,"CARGA",result);return result;},res->new AlertDialog.Builder(this).setTitle("Respuesta de Dacia").setMessage(res).setPositiveButton("Aceptar",null).show())).show();
+ }
+ private void loadChargeSchedule(){boolean[] saved=ChargeScheduleStore.getDays(this);System.arraycopy(saved,0,chargeDays,0,7);chargeHour=ChargeScheduleStore.getHour(this);chargeMinute=ChargeScheduleStore.getMinute(this);}
+ private void saveChargeSchedule(){
+  if(!api.isLinked()){loginDialog();return;}
+  boolean any=false;for(boolean d:chargeDays)any|=d;if(!any){toast("Selecciona al menos un día.");return;}
+  if(Build.VERSION.SDK_INT>=31){AlarmManager am=(AlarmManager)getSystemService(ALARM_SERVICE);if(!am.canScheduleExactAlarms()){startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));toast("Autoriza las alarmas exactas y vuelve a guardar.");return;}}
+  ChargeScheduleStore.save(this,chargeDays,chargeHour,chargeMinute);HistoryStore.add(this,"CARGA",String.format("Inicio programado · %02d:%02d",chargeHour,chargeMinute));toast("Programación de inicio de carga guardada en este móvil.");
  }
  private void climatePage(LinearLayout body){
   sectionCard(body,"CONTROL REMOTO DEL HABITÁCULO","Órdenes reales enviadas a Dacia");
@@ -245,7 +274,7 @@ public class MainActivity extends Activity {
    else state="ESTADO NO RECONOCIDO ("+charging+")";
    final boolean chargingNow=plug==1&&charging==1.0;
    runOnUiThread(()->{
-    if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Calculando…":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));}
+    if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Calculando…":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));}
     refreshing=false;
    });
   }catch(Exception e){runOnUiThread(()->{if(batteryUpdated!=null)batteryUpdated.setText("No se pudieron consultar los datos: "+(e.getMessage()==null?"error de conexión":e.getMessage()));refreshing=false;});}});
