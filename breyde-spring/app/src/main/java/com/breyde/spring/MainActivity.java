@@ -293,7 +293,7 @@ public class MainActivity extends Activity {
   }
   if(response!=null){
    TextView raw=text("VER RESPUESTA JSON COMPLETA  ▾",10,orange,true);raw.setPadding(0,dp(9),0,dp(3));c.addView(raw);
-   TextView payload=text(response.toString(2),9,muted,false);payload.setTypeface(Typeface.MONOSPACE);payload.setTextIsSelectable(true);payload.setVisibility(View.GONE);c.addView(payload);
+   TextView payload=text(response.toString(),9,muted,false);payload.setTypeface(Typeface.MONOSPACE);payload.setTextIsSelectable(true);payload.setVisibility(View.GONE);c.addView(payload);
    raw.setOnClickListener(v->{boolean show=payload.getVisibility()!=View.VISIBLE;payload.setVisibility(show?View.VISIBLE:View.GONE);raw.setText(show?"OCULTAR JSON  ▴":"VER RESPUESTA JSON COMPLETA  ▾");});
   }
  }
