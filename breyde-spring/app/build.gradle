@@ -39,3 +39,15 @@ dependencies {
  implementation 'androidx.security:security-crypto:1.1.0-alpha06'
  implementation 'androidx.core:core:1.15.0'
 }
+
+// Materialize the exact supplied launcher image as an Android drawable.
+tasks.register('decodeRomiLauncherIcon') {
+ doLast {
+  def encoded = file("$rootDir/icon-assets/romi-launcher.jpg.b64")
+  if (!encoded.exists()) throw new GradleException("Missing supplied launcher image")
+  def output = file("$projectDir/src/main/res/drawable-nodpi/ic_launcher_custom.jpg")
+  output.parentFile.mkdirs()
+  output.bytes = java.util.Base64.getDecoder().decode(encoded.getText("UTF-8").trim())
+ }
+}
+tasks.named('preBuild').configure { dependsOn('decodeRomiLauncherIcon') }
