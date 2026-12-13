@@ -313,14 +313,16 @@ public class MainActivity extends Activity {
    final String powerDisplay=power.isEmpty()?"No disponible en la respuesta Dacia":power+" kW";
    final String mileageDisplay=mileage.isEmpty()?"Kilometraje no devuelto por Dacia":formatMetric(mileage," km");
    final String plateDisplay=plate.isEmpty()?(getVehiclePlate().isEmpty()?"EDITAR PLACA":getVehiclePlate()):plate.toUpperCase(java.util.Locale.ROOT);
+   final String mileageCompact=mileage.isEmpty()?"—":formatMetric(mileage,"");
+   final String energyCompact=Double.isNaN(energyKwh)?"—":String.format(java.util.Locale.ROOT,"%.1f",energyKwh);
    final String state=plug==0?"DESCONECTADO":(charging==1.0?"⚡ CARGANDO":(charging==0.0?"CONECTADO · SIN CARGA":(charging==-1.0?"ERROR DE CARGA":"ESTADO NO RECONOCIDO")));
    final boolean chargingNow=(plug==1||plug==3)&&charging==1.0;
    final String tech="Cable: "+(plug==0?"Desconectado":(plug==1||plug==3?"Conectado":"No informado"))+" · Potencia instantánea: "+powerDisplay+"\nVoltaje: "+(volts.isEmpty()?"No facilitado":volts+" V")+" · Temperatura: "+(temp.isEmpty()?"No facilitada":temp);
    runOnUiThread(()->{
     if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible en Dacia");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Tiempo no facilitado por Dacia":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));if(batteryTechnical!=null)batteryTechnical.setText(tech);}
     if(heroRange!=null)heroRange.setText(range>=0?formatMetric(String.valueOf(range),""):"—");
-    if(heroMileage!=null)heroMileage.setText(mileage.isEmpty()?"—":formatMetric(mileage,""));
-    if(heroEnergy!=null)heroEnergy.setText(Double.isNaN(energyKwh)?"—":String.format(java.util.Locale.ROOT,"%.1f",energyKwh));
+    if(heroMileage!=null)heroMileage.setText(mileageCompact);
+    if(heroEnergy!=null)heroEnergy.setText(energyCompact);
     if(heroPlate!=null)heroPlate.setText(plateDisplay);
     if(batterySoh!=null&&batterySoh.getText().toString().isEmpty())batterySoh.setText("SOH · "+getDataActSoh());
     refreshing=false;
