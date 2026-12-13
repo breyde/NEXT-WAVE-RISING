@@ -127,6 +127,32 @@ public final class RenaultApi {
     post(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/actions/hvac-stop?country=ES",body);
     return "Orden para detener la climatización enviada a Dacia.";
   }
+
+  // Consultas documentadas de Kamereon. Cada endpoint se captura por separado:
+  // una función no disponible en el contrato no impide leer las demás.
+  public JSONObject vehicleSnapshot() throws Exception {
+    ensure();
+    JSONObject out=new JSONObject();
+    capture(out,"batteryStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/battery-status?country=ES"));
+    capture(out,"cockpit",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v2/cars/"+enc(vin)+"/cockpit?country=ES"));
+    capture(out,"location",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/location?country=ES"));
+    capture(out,"lockStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/lock-status?country=ES"));
+    capture(out,"tyrePressure",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/pressure?country=ES"));
+    return out;
+  }
+  private interface JsonCall { JSONObject run() throws Exception; }
+  private void capture(JSONObject out,String name,JsonCall call) {
+    try { out.put(name,new JSONObject().put("available",true).put("response",call.run())); }
+    catch(Exception e) { try { out.put(name,new JSONObject().put("available",false).put("error",e.getMessage()==null?"Error de consulta":e.getMessage())); } catch(Exception ignored){} }
+  }
+  public String hornOrLights(String target) throws Exception {
+    ensure();
+    if(!"horn".equals(target)&&!"lights".equals(target))throw new Exception("Orden no admitida.");
+    JSONObject attrs=new JSONObject().put("action","start").put("target",target);
+    JSONObject body=new JSONObject().put("data",new JSONObject().put("type","HornLights").put("attributes",attrs));
+    JSONObject result=post(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/actions/horn-lights?country=ES",body);
+    return "Dacia ha aceptado la orden de "+("horn".equals(target)?"claxon":"luces")+". Respuesta: "+result.toString();
+  }
   private String mask(String v){return v.length()>6?"••••••"+v.substring(v.length()-6):v;}
   private static final class ApiError extends Exception{
     final int code;final String reg;ApiError(int code,String detail,String reg){super("Error de autenticación Dacia ("+code+"): "+detail);this.code=code;this.reg=reg;}
