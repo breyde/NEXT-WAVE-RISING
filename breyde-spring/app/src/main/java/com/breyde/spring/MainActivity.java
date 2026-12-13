@@ -33,63 +33,65 @@ public class MainActivity extends Activity {
  private void renderHome(){
   getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
   getWindow().getDecorView().setSystemUiVisibility(0);
-  root=col();root.setPadding(dp(14),dp(7),dp(14),dp(5));root.setBackgroundColor(bg);setContentView(root);
-  LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);root.addView(header,new LinearLayout.LayoutParams(-1,dp(43)));
+  root=col();root.setPadding(dp(14),dp(7),dp(14),dp(26));root.setBackgroundColor(bg);setContentView(root);
+  LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);root.addView(header,new LinearLayout.LayoutParams(-1,dp(45)));
   LinearLayout labels=col();header.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
   labels.addView(text("MI DACIA",10,muted,true));labels.addView(text("SPRING ELÉCTRICO",21,white,true));
   linkState=text(api.isLinked()?"● CONECTADO":"○ SIN VINCULAR",10,api.isLinked()?green:muted,true);linkState.setGravity(Gravity.CENTER);linkState.setPadding(dp(10),dp(6),dp(10),dp(6));linkState.setBackground(solid(Color.rgb(25,65,53),22));header.addView(linkState);
-  gap(5);
-  LinearLayout hero=col();hero.setGravity(Gravity.CENTER);hero.setPadding(dp(7),dp(2),dp(7),dp(5));hero.setBackground(gradient(new int[]{Color.rgb(27,43,54),Color.rgb(12,19,28)},22));root.addView(hero,new LinearLayout.LayoutParams(-1,dp(190)));
-  ImageView car=new ImageView(this);car.setScaleType(ImageView.ScaleType.FIT_CENTER);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(137));hero.addView(car,cp);loadCarImage(car);
-  car.setCameraDistance(dp(9000));android.animation.ObjectAnimator spin=android.animation.ObjectAnimator.ofFloat(car,"rotationY",0f,360f);spin.setDuration(14000);spin.setRepeatCount(android.animation.ValueAnimator.INFINITE);spin.setInterpolator(new android.view.animation.LinearInterpolator());spin.start();
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout content=col();content.setPadding(0,dp(5),0,dp(12));scroll.addView(content);
+  LinearLayout hero=col();hero.setGravity(Gravity.CENTER);hero.setPadding(dp(10),dp(7),dp(10),dp(7));hero.setBackground(gradient(new int[]{Color.rgb(27,43,54),Color.rgb(12,19,28)},22));content.addView(hero,new LinearLayout.LayoutParams(-1,dp(258)));
+  ImageView car=new ImageView(this);car.setScaleType(ImageView.ScaleType.FIT_CENTER);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,dp(190));cp.bottomMargin=dp(3);hero.addView(car,cp);loadCarImage(car);
   vehicleName=text(api.isLinked()?api.vehicle():"Dacia Spring · 2022",15,white,true);vehicleName.setGravity(Gravity.CENTER);hero.addView(vehicleName);
   status=text(api.isLinked()?"Conexión guardada en este dispositivo":"Vincula tu cuenta My Dacia",10,muted,false);status.setGravity(Gravity.CENTER);hero.addView(status);
   if(!api.isLinked()){TextView connect=text("VINCULAR MI DACIA  +",10,orange,true);hero.addView(connect);connect.setOnClickListener(v->loginDialog());}
-  gap(8);
-  LinearLayout battery=card();battery.setPadding(dp(13),dp(10),dp(13),dp(9));root.addView(battery);
+  gapIn(content,8);
+  LinearLayout battery=card();battery.setPadding(dp(13),dp(10),dp(13),dp(9));content.addView(battery);
   LinearLayout bh=row();bh.setGravity(Gravity.CENTER_VERTICAL);battery.addView(bh);
   bh.addView(text("ESTADO DE CARGA",13,muted,true),new LinearLayout.LayoutParams(0,-2,1));
   TextView refresh=text("↻ ACTUALIZAR",10,orange,true);bh.addView(refresh);refresh.setOnClickListener(v->refreshVehicleData());
   LinearLayout bm=row();bm.setGravity(Gravity.CENTER_VERTICAL);battery.addView(bm);
-  FrameLayout ring=new FrameLayout(this);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(82),dp(82));rp.rightMargin=dp(12);bm.addView(ring,rp);
-  batteryProgress=new BatteryRing(this);ring.addView(batteryProgress,new FrameLayout.LayoutParams(dp(78),dp(78),Gravity.CENTER));
+  FrameLayout ring=new FrameLayout(this);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(92),dp(92));rp.rightMargin=dp(13);bm.addView(ring,rp);
+  batteryProgress=new BatteryRing(this);ring.addView(batteryProgress,new FrameLayout.LayoutParams(dp(84),dp(84),Gravity.CENTER));
   TextView batteryIcon=text("▣",27,green,true);batteryIcon.setGravity(Gravity.CENTER);ring.addView(batteryIcon,new FrameLayout.LayoutParams(-1,-1));
   LinearLayout bi=col();bm.addView(bi,new LinearLayout.LayoutParams(0,-2,1));
-  batteryValue=text("— %",31,white,true);bi.addView(batteryValue);
+  batteryValue=text("— %",32,white,true);bi.addView(batteryValue);
   batteryCharge=text("NO ESTÁ CARGANDO",11,orange,true);bi.addView(batteryCharge);
   LinearLayout metrics=row();battery.addView(metrics);
   LinearLayout remaining=col();metrics.addView(remaining,new LinearLayout.LayoutParams(0,-2,1));remaining.addView(text("TIEMPO RESTANTE",9,muted,true));batteryTime=text("No disponible",12,white,true);remaining.addView(batteryTime);
   View div=new View(this);div.setBackgroundColor(Color.rgb(65,77,91));metrics.addView(div,new LinearLayout.LayoutParams(dp(1),dp(30)));
   LinearLayout range=col();LinearLayout.LayoutParams rg=new LinearLayout.LayoutParams(0,-2,1);rg.leftMargin=dp(12);metrics.addView(range,rg);range.addView(text("RANGO ESTIMADO",9,muted,true));batteryRange=text("— km",12,white,true);range.addView(batteryRange);
   batteryUpdated=text(api.isLinked()?"Consultando Dacia…":"Vincula el coche para consultar datos",9,muted,false);battery.addView(batteryUpdated);
-  gap(8);
-  LinearLayout climate=card();climate.setPadding(dp(13),dp(9),dp(13),dp(9));root.addView(climate);
+  gapIn(content,8);
+  LinearLayout climate=card();climate.setPadding(dp(13),dp(9),dp(13),dp(9));content.addView(climate);
   LinearLayout ch=row();ch.setGravity(Gravity.CENTER_VERTICAL);climate.addView(ch);
   TextView snow=text("❄",23,Color.rgb(130,190,235),true);snow.setPadding(dp(8),dp(3),dp(8),dp(3));snow.setBackground(solid(panel2,10));ch.addView(snow);
-  LinearLayout ct=col();ct.setPadding(dp(10),0,0,0);ch.addView(ct);ct.addView(text("CLIMATIZACIÓN",14,white,true));ct.addView(text("Control remoto del habitáculo",10,muted,false));
+  LinearLayout ct=col();ct.setPadding(dp(10),0,0,0);ch.addView(ct);ct.addView(text("CLIMATIZACIÓN",15,white,true));ct.addView(text("Control remoto del habitáculo",11,muted,false));
   climateStatus=text("Estado actual: consulta pendiente",10,muted,false);climate.addView(climateStatus);
-  LinearLayout ca=row();LinearLayout.LayoutParams cap=new LinearLayout.LayoutParams(-1,dp(42));cap.topMargin=dp(4);climate.addView(ca,cap);
-  Button start=primary("ENCENDER");start.setTextSize(10);start.setPadding(0,0,0,0);start.setLayoutParams(new LinearLayout.LayoutParams(0,dp(42),1));ca.addView(start);start.setOnClickListener(v->confirmAction(true));
-  Button stop=secondary("DETENER");stop.setTextSize(10);stop.setPadding(0,0,0,0);LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(0,dp(42),1);slp.leftMargin=dp(7);stop.setLayoutParams(slp);ca.addView(stop);stop.setOnClickListener(v->confirmAction(false));
-  gap(8);
-  LinearLayout schedule=card();schedule.setPadding(dp(13),dp(9),dp(13),dp(9));root.addView(schedule,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout ca=row();LinearLayout.LayoutParams cap=new LinearLayout.LayoutParams(-1,dp(44));cap.topMargin=dp(4);climate.addView(ca,cap);
+  Button start=primary("ENCENDER CLIMATIZACIÓN");start.setTextSize(10);start.setPadding(0,0,0,0);start.setLayoutParams(new LinearLayout.LayoutParams(0,dp(44),1));ca.addView(start);start.setOnClickListener(v->confirmAction(true));
+  Button stop=secondary("DETENER CLIMATIZACIÓN");stop.setTextSize(10);stop.setPadding(0,0,0,0);LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(0,dp(44),1);slp.leftMargin=dp(7);stop.setLayoutParams(slp);ca.addView(stop);stop.setOnClickListener(v->confirmAction(false));
+  gapIn(content,8);
+  LinearLayout schedule=card();schedule.setPadding(dp(13),dp(10),dp(13),dp(10));content.addView(schedule);
   LinearLayout sh=row();sh.setGravity(Gravity.CENTER_VERTICAL);schedule.addView(sh);
   TextView cal=text("▦",21,orange,true);sh.addView(cal);
-  LinearLayout st=col();st.setPadding(dp(9),0,0,0);sh.addView(st);st.addView(text("PROGRAMACIÓN SEMANAL",13,white,true));st.addView(text("Encendido automático a la hora elegida",10,muted,false));
+  LinearLayout st=col();st.setPadding(dp(9),0,0,0);sh.addView(st);st.addView(text("PROGRAMACIÓN SEMANAL",14,white,true));st.addView(text("Automatiza el encendido a la hora elegida",10,muted,false));
+  TextView explanation=text("El móvil enviará la orden a Dacia en los días y hora seleccionados.",9,muted,false);explanation.setPadding(0,dp(5),0,dp(2));schedule.addView(explanation);
   LinearLayout dayRow=row();dayRow.setGravity(Gravity.CENTER);schedule.addView(dayRow);
   String[] dayLabels={"L","M","X","J","V","S","D"};
-  for(int i=0;i<7;i++){final int ix=i;CheckBox cb=new CheckBox(this);cb.setText(dayLabels[i]);cb.setTextSize(11);cb.setTextColor(white);cb.setMinHeight(dp(34));cb.setButtonTintList(android.content.res.ColorStateList.valueOf(orange));cb.setChecked(days[i]);cb.setOnCheckedChangeListener((b,v)->days[ix]=v);dayRow.addView(cb,new LinearLayout.LayoutParams(0,dp(36),1));}
-  Button time=secondary(String.format("◷  HORA DE ENCENDIDO   %02d:%02d",hour,minute));time.setTextSize(10);time.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(38)));schedule.addView(time);time.setOnClickListener(v->new TimePickerDialog(this,(x,h,m)->{hour=h;minute=m;time.setText(String.format("◷  HORA DE ENCENDIDO   %02d:%02d",h,m));},hour,minute,true).show());
-  LinearLayout sa=row();LinearLayout.LayoutParams sap=new LinearLayout.LayoutParams(-1,dp(42));sap.topMargin=dp(5);schedule.addView(sa,sap);
-  Button save=primary("GUARDAR");save.setTextSize(10);save.setLayoutParams(new LinearLayout.LayoutParams(0,dp(42),1));sa.addView(save);save.setOnClickListener(v->saveSchedule());
-  Button disable=secondary("DESACTIVAR");disable.setTextSize(10);LinearLayout.LayoutParams dlp=new LinearLayout.LayoutParams(0,dp(42),1);dlp.leftMargin=dp(7);disable.setLayoutParams(dlp);sa.addView(disable);disable.setOnClickListener(v->{ScheduleStore.disable(this);toast("Programación desactivada");});
+  for(int i=0;i<7;i++){final int ix=i;CheckBox cb=new CheckBox(this);cb.setText(dayLabels[i]);cb.setTextSize(11);cb.setTextColor(white);cb.setMinHeight(dp(34));cb.setButtonTintList(android.content.res.ColorStateList.valueOf(orange));cb.setChecked(days[i]);cb.setOnCheckedChangeListener((b,v)->days[ix]=v);dayRow.addView(cb,new LinearLayout.LayoutParams(0,dp(38),1));}
+  Button time=secondary(String.format("◷  HORA DE ENCENDIDO   %02d:%02d",hour,minute));time.setTextSize(11);time.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(42)));schedule.addView(time);time.setOnClickListener(v->new TimePickerDialog(this,(x,h,m)->{hour=h;minute=m;time.setText(String.format("◷  HORA DE ENCENDIDO   %02d:%02d",h,m));},hour,minute,true).show());
+  LinearLayout sa=row();LinearLayout.LayoutParams sap=new LinearLayout.LayoutParams(-1,dp(44));sap.topMargin=dp(5);schedule.addView(sa,sap);
+  Button save=primary("GUARDAR PROGRAMACIÓN");save.setTextSize(10);save.setLayoutParams(new LinearLayout.LayoutParams(0,dp(44),1));sa.addView(save);save.setOnClickListener(v->saveSchedule());
+  Button disable=secondary("DESACTIVAR HORARIO");disable.setTextSize(10);LinearLayout.LayoutParams dlp=new LinearLayout.LayoutParams(0,dp(44),1);dlp.leftMargin=dp(7);disable.setLayoutParams(dlp);sa.addView(disable);disable.setOnClickListener(v->{ScheduleStore.disable(this);toast("Programación desactivada");});
+  LinearLayout footer=col();footer.setGravity(Gravity.CENTER);footer.setPadding(0,dp(10),0,dp(4));content.addView(footer);footer.addView(text("BREYDE SPRING · Control independiente para Dacia Spring 2022",9,muted,false));
   addNav();
   if(api.isLinked())refreshVehicleData();
  }
  private void addNav(){
-  LinearLayout nav=row();nav.setGravity(Gravity.CENTER);nav.setBackground(solid(Color.rgb(17,25,35),14));LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,dp(49));np.topMargin=dp(6);root.addView(nav,np);
-  String[] icons={"⌂","ϟ","❄","🚘","▤","♙"};String[] names={"INICIO","ENERGÍA","CLIMA","COCHE","MEDIA","CUENTA"};
-  for(int i=0;i<6;i++){final int ix=i;LinearLayout cell=col();cell.setGravity(Gravity.CENTER);nav.addView(cell,new LinearLayout.LayoutParams(0,-1,1));TextView ico=text(icons[i],17,i==currentTab?orange:muted,true);ico.setGravity(Gravity.CENTER);cell.addView(ico);TextView label=text(names[i],7,i==currentTab?orange:muted,true);label.setGravity(Gravity.CENTER);cell.addView(label);cell.setOnClickListener(v->{currentTab=ix;render();});}
+  LinearLayout nav=row();nav.setGravity(Gravity.CENTER);nav.setBackground(solid(Color.rgb(17,25,35),14));LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,dp(58));np.topMargin=dp(5);root.addView(nav,np);
+  String[] icons={"⌂","🚘","▦","♙"};String[] names={"INICIO","COCHE","AGENDA","CUENTA"};int[] tabs={0,3,2,5};
+  for(int i=0;i<tabs.length;i++){final int ix=tabs[i];LinearLayout cell=col();cell.setGravity(Gravity.CENTER);nav.addView(cell,new LinearLayout.LayoutParams(0,-1,1));TextView ico=text(icons[i],19,ix==currentTab?orange:muted,true);ico.setGravity(Gravity.CENTER);cell.addView(ico);TextView label=text(names[i],9,ix==currentTab?orange:muted,true);label.setGravity(Gravity.CENTER);cell.addView(label);cell.setOnClickListener(v->{currentTab=ix;render();});}
  }
  private void renderSection(){
   getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);getWindow().getDecorView().setSystemUiVisibility(0);
