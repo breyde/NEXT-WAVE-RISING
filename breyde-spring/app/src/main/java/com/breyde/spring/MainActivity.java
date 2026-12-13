@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
   h.addView(text(icon,22,orange,true));LinearLayout labels=col();labels.setPadding(dp(9),0,0,0);h.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
   labels.addView(text(title,12,white,true));labels.addView(text(available?"RESPUESTA RECIBIDA":"NO DISPONIBLE / SIN AUTORIZACIÓN",9,available?green:muted,true));
   c.addView(text(hint,10,muted,false));
-  String detail=available?(response==null?"Respuesta vacía":response.toString(2)):block==null?"El servicio no respondió.":block.optString("error","Dacia no facilitó este dato.");
+  String detail=available?(response==null?"Respuesta vacía":response.toString()):block==null?"El servicio no respondió.":block.optString("error","Dacia no facilitó este dato.");
   TextView raw=text(detail,10,available?white:muted,false);raw.setTypeface(Typeface.MONOSPACE);raw.setTextIsSelectable(true);raw.setPadding(0,dp(7),0,dp(3));c.addView(raw);
  }
  private void contractsPage(LinearLayout body){
