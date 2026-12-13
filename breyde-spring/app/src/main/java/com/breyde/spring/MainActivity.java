@@ -106,7 +106,7 @@ public class MainActivity extends Activity {
  }
  private void renderSection(){
   getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);getWindow().getDecorView().setSystemUiVisibility(0);
-  root=col();root.setPadding(dp(14),dp(8),dp(14),dp(8));root.setBackgroundColor(bg);setContentView(root);
+  root=col();root.setPadding(dp(14),dp(8),dp(14),dp(8));root.setBackgroundColor(bg);root.setFitsSystemWindows(true);root.setOnApplyWindowInsetsListener((v,insets)->{int b=insets.getSystemWindowInsetBottom();v.setPadding(v.getPaddingLeft(),v.getPaddingTop(),v.getPaddingRight(),dp(8)+b);return insets;});setContentView(root);
   LinearLayout head=row();head.setGravity(Gravity.CENTER_VERTICAL);root.addView(head,new LinearLayout.LayoutParams(-1,dp(52)));
   LinearLayout titles=col();head.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
   titles.addView(text("BREYDE SPRING",10,orange,true));
