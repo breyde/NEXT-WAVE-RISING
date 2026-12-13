@@ -310,6 +310,17 @@ public class MainActivity extends Activity {
   if(!api.isLinked()){loginDialog();return;}
   new AlertDialog.Builder(this).setTitle("Cuenta y vehículo").setMessage(api.vehicle()+"\n\nLa sesión está guardada de forma cifrada en este dispositivo.").setPositiveButton("Volver a vincular",(d,w)->loginDialog()).setNegativeButton("Cerrar",null).show();
  }
+ private void confirmChargeAction(boolean start){
+  if(!api.isLinked()){loginDialog();return;}
+  new AlertDialog.Builder(this)
+   .setTitle(start?"Iniciar carga":"Pausar carga")
+   .setMessage(start?"¿Enviar a Dacia la orden para reanudar la carga? Comprueba que el cable esté conectado.":"¿Enviar a Dacia la orden para pausar la carga?")
+   .setNegativeButton("Cancelar",null)
+   .setPositiveButton("Confirmar",(d,w)->run(
+    ()->start?api.chargeStart():api.chargeStop(),
+    result->new AlertDialog.Builder(this).setTitle("Respuesta de Dacia").setMessage(result).setPositiveButton("Aceptar",null).show()
+   )).show();
+ }
  private void confirmAction(boolean start){
   if(!api.isLinked()){loginDialog();return;}
   new AlertDialog.Builder(this).setTitle(start?"Encender climatización":"Detener climatización").setMessage(start?"¿Enviar ahora la orden real a tu Dacia Spring a "+targetTemperature+" °C?":"¿Enviar la orden para detener la climatización?").setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",(d,w)->run(()->sendClimateAction(start),res->new AlertDialog.Builder(this).setTitle("BREYDE SPRING").setMessage(res).setPositiveButton("Aceptar",null).show())).show();
