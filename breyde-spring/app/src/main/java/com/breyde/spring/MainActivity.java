@@ -220,9 +220,7 @@ public class MainActivity extends Activity {
  }
  private void settingsDialog(){
   if(!api.isLinked()){loginDialog();return;}
-  new AlertDialog.Builder(this).setTitle("Cuenta y vehículo").setMessage(api.vehicle()+"
-
-La sesión está guardada de forma cifrada en este dispositivo.").setPositiveButton("Volver a vincular",(d,w)->loginDialog()).setNegativeButton("Cerrar",null).show();
+  new AlertDialog.Builder(this).setTitle("Cuenta y vehículo").setMessage(api.vehicle()+"\n\nLa sesión está guardada de forma cifrada en este dispositivo.").setPositiveButton("Volver a vincular",(d,w)->loginDialog()).setNegativeButton("Cerrar",null).show();
  }
  private void confirmAction(boolean start){
   if(!api.isLinked()){loginDialog();return;}
