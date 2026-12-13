@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
  private RenaultApi api;
  private final ExecutorService io=Executors.newSingleThreadExecutor();
  private boolean refreshing=false;
- private int currentTab=0;
+ private int currentTab=0;\n private TextView vehicleRawData;\n private boolean vehicleLoading=false;
 
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);api=new RenaultApi(this);loadScheduleSettings();render();askNotifications();}
  @Override protected void onResume(){super.onResume();if(api!=null&&api.isLinked())refreshVehicleData();}
@@ -136,14 +136,44 @@ public class MainActivity extends Activity {
   Button off=secondary("DESACTIVAR HORARIO");s.addView(off);off.setOnClickListener(v->{ScheduleStore.disable(this);HistoryStore.add(this,"PROGRAMACIÓN","Horario semanal desactivado");toast("Programación desactivada");});
   s.addView(text("La programación necesita que el móvil tenga conexión a Internet y permiso para alarmas exactas.",10,muted,false));
  }
+
  private void vehiclePage(LinearLayout body){
-  sectionCard(body,"DATOS DEL VEHÍCULO","Identificación y telemetría disponible");
+  sectionCard(body,"ESTADO REAL DEL VEHÍCULO","Datos consultados directamente a los servicios conectados de Dacia");
   body.addView(infoCard("Vehículo",api.isLinked()?api.vehicle():"No vinculado"));
-  body.addView(infoCard("Kilometraje","Pendiente de integrar y validar el endpoint de odómetro para este Spring."));
-  body.addView(infoCard("Localización GPS","Pendiente de validar. La posición solo se mostrará si Dacia facilita una ubicación reciente."));
-  body.addView(infoCard("Puertas y cierre","Estado no consultado todavía. No se mostrarán estados supuestos."));
-  body.addView(infoCard("Neumáticos y alertas","Pendiente de validar disponibilidad de presiones y avisos en la API de tu vehículo."));
-  body.addView(infoCard("Claxon y luces","La API general contempla algunas órdenes para determinados modelos; no están habilitadas hasta comprobar compatibilidad y seguridad en el Spring."));
+  if(!api.isLinked()){body.addView(infoCard("Cuenta My Dacia","Vincula la cuenta desde Cuenta para consultar el vehículo."));return;}
+  Button refresh=primary("CONSULTAR TODOS LOS DATOS");body.addView(refresh);refresh.setOnClickListener(v->refreshVehiclePanel());
+  sectionCard(body,"MANDOS REMOTOS","Solo órdenes de localización del vehículo; requieren confirmación.");
+  Button lights=secondary("HACER PARPADEAR LAS LUCES");body.addView(lights);lights.setOnClickListener(v->confirmRemoteSignal("lights"));
+  Button horn=secondary("HACER SONAR EL CLAXON");body.addView(horn);horn.setOnClickListener(v->confirmRemoteSignal("horn"));
+  sectionCard(body,"RESPUESTA BRUTA DE LA API","Se muestran los campos devueltos por Dacia, incluidos errores de disponibilidad.");
+  vehicleRawData=text("Pulsa «Consultar todos los datos» para realizar las consultas.",11,white,false);
+  vehicleRawData.setTextIsSelectable(true);vehicleRawData.setTypeface(android.graphics.Typeface.MONOSPACE);
+  LinearLayout raw=card();raw.addView(vehicleRawData);body.addView(raw);
+  refreshVehiclePanel();
+ }
+ private void refreshVehiclePanel(){
+  if(!api.isLinked()||vehicleLoading)return;vehicleLoading=true;
+  if(vehicleRawData!=null)vehicleRawData.setText("Consultando batería, kilometraje, ubicación, cierre y presiones en Dacia…");
+  io.execute(()->{
+   try{
+    JSONObject snapshot=api.vehicleSnapshot();
+    runOnUiThread(()->{
+     if(vehicleRawData!=null)vehicleRawData.setText(snapshot.toString(2));
+     vehicleLoading=false;
+    });
+   }catch(Exception e){runOnUiThread(()->{if(vehicleRawData!=null)vehicleRawData.setText("Error general de conexión: "+e.getMessage());vehicleLoading=false;});}
+  });
+ }
+ private void confirmRemoteSignal(String target){
+  if(!api.isLinked()){loginDialog();return;}
+  boolean light="lights".equals(target);
+  new AlertDialog.Builder(this).setTitle(light?"Parpadear luces":"Hacer sonar claxon")
+   .setMessage(light?"¿Enviar a Dacia la orden de parpadear las luces para localizar el coche estacionado?":"¿Enviar a Dacia la orden de hacer sonar el claxon para localizar el coche estacionado?")
+   .setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",(d,w)->run(()->{
+    String result=api.hornOrLights(target);
+    HistoryStore.add(this,"MANDO REMOTO",result);
+    return result;
+   },res->new AlertDialog.Builder(this).setTitle("Respuesta de Dacia").setMessage(res).setPositiveButton("Aceptar",null).show())).show();
  }
  private void mediaPage(LinearLayout body){
   sectionCard(body,"MEDIA NAV EVOLUTION","Sistema multimedia del Dacia Spring Comfort Plus 2022");
