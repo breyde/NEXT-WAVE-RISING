@@ -27,7 +27,9 @@ public final class ScheduleStore {
             String days=p.getString("days","");
             if(!Arrays.asList(days.split(",")).contains(String.valueOf(i))) continue;
             Calendar now=Calendar.getInstance(), next=(Calendar)now.clone();
-            int delta=(i+1-now.get(Calendar.DAY_OF_WEEK)+7)%7;
+            // UI index 0=Monday; Calendar uses Sunday=1.
+            int calendarDay=((i+1)%7)+1;
+            int delta=(calendarDay-now.get(Calendar.DAY_OF_WEEK)+7)%7;
             next.add(Calendar.DAY_OF_YEAR,delta);
             next.set(Calendar.HOUR_OF_DAY,p.getInt("hour",8));
             next.set(Calendar.MINUTE,p.getInt("minute",0));
