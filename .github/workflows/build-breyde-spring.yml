@@ -12,10 +12,10 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     env:
-      BREYDE_SPRING_KEYSTORE_BASE64: ${{ secrets.BREYDE_SPRING_KEYSTORE_BASE64 }}
-      BREYDE_SPRING_STORE_PASSWORD: ${{ secrets.BREYDE_SPRING_STORE_PASSWORD }}
-      BREYDE_SPRING_KEY_ALIAS: ${{ secrets.BREYDE_SPRING_KEY_ALIAS }}
-      BREYDE_SPRING_KEY_PASSWORD: ${{ secrets.BREYDE_SPRING_KEY_PASSWORD }}
+      BREYDE_SPRING_KEYSTORE_BASE64: ${{ secrets.BREYDE_AI_KEYSTORE_BASE64 }}
+      BREYDE_SPRING_STORE_PASSWORD: ${{ secrets.BREYDE_AI_STORE_PASSWORD }}
+      BREYDE_SPRING_KEY_ALIAS: ${{ secrets.BREYDE_AI_KEY_ALIAS }}
+      BREYDE_SPRING_KEY_PASSWORD: ${{ secrets.BREYDE_AI_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
