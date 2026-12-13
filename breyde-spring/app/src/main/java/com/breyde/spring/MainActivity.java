@@ -320,7 +320,7 @@ public class MainActivity extends Activity {
    runOnUiThread(()->{
     if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible en Dacia");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Tiempo no facilitado por Dacia":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));if(batteryTechnical!=null)batteryTechnical.setText(tech);}
     if(heroRange!=null)heroRange.setText(range>=0?range+" km":"— km");
-    if(heroMileage!=null)heroMileage.setText(mileage.isEmpty()?"KM NO DISPONIBLES":formatMetric(mileage," km"));
+    if(heroMileage!=null)heroMileage.setText(mileageDisplay);
     if(heroEnergy!=null)heroEnergy.setText(energyDisplay);
     if(heroPlate!=null)heroPlate.setText(plateDisplay);
     if(batterySoh!=null&&batterySoh.getText().toString().isEmpty())batterySoh.setText("SOH · "+getDataActSoh());
