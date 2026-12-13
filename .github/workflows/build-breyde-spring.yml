@@ -49,13 +49,13 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: breyde-spring-1.4.2-debug
+          name: breyde-spring-1.5.2-debug
           path: breyde-spring/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Upload signed release APK
         if: ${{ env.BREYDE_SPRING_KEYSTORE_BASE64 != '' && env.BREYDE_SPRING_STORE_PASSWORD != '' && env.BREYDE_SPRING_KEY_ALIAS != '' && env.BREYDE_SPRING_KEY_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: breyde-spring-1.4.2-release
+          name: breyde-spring-1.5.2-release
           path: breyde-spring/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
