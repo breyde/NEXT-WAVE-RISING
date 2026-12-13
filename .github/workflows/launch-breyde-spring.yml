@@ -48,7 +48,7 @@ jobs:
       - name: Compile signed BREYDE SPRING
         working-directory: spring-source/breyde-spring
         run: |
-          echo 'Building BREYDE SPRING 1.5.0'
+          echo 'Building BREYDE SPRING 1.5.0 · charge handler fix'
           gradle --no-daemon assembleRelease
       - name: Verify APK
         run: |
