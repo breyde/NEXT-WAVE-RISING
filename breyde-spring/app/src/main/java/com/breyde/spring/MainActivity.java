@@ -22,13 +22,13 @@ public class MainActivity extends Activity {
  private BatteryRing batteryProgress;
  private RenaultApi api;
  private final ExecutorService io=Executors.newSingleThreadExecutor();
- private boolean refreshing=false;
+ private boolean refreshing=false;\n private int currentTab=0;
 
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);api=new RenaultApi(this);render();askNotifications();}
  @Override protected void onResume(){super.onResume();if(api!=null&&api.isLinked())refreshVehicleData();}
  private void askNotifications(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},8);}
 
- private void render(){
+ private void render(){if(currentTab==0)renderHome();else renderSection();}\n private void renderHome(){
   getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
   getWindow().getDecorView().setSystemUiVisibility(0);
   root=col();root.setPadding(dp(14),dp(7),dp(14),dp(5));root.setBackgroundColor(bg);setContentView(root);
@@ -81,11 +81,82 @@ public class MainActivity extends Activity {
   LinearLayout sa=row();LinearLayout.LayoutParams sap=new LinearLayout.LayoutParams(-1,dp(42));sap.topMargin=dp(5);schedule.addView(sa,sap);
   Button save=primary("GUARDAR");save.setTextSize(10);save.setLayoutParams(new LinearLayout.LayoutParams(0,dp(42),1));sa.addView(save);save.setOnClickListener(v->saveSchedule());
   Button disable=secondary("DESACTIVAR");disable.setTextSize(10);LinearLayout.LayoutParams dlp=new LinearLayout.LayoutParams(0,dp(42),1);dlp.leftMargin=dp(7);disable.setLayoutParams(dlp);sa.addView(disable);disable.setOnClickListener(v->{ScheduleStore.disable(this);toast("Programación desactivada");});
-  LinearLayout nav=row();nav.setGravity(Gravity.CENTER);nav.setBackground(solid(Color.rgb(17,25,35),14));LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,dp(47));np.topMargin=dp(6);root.addView(nav,np);
-  String[] navIcons={"⌂","🚘","▦","♙"};String[] navNames={"INICIO","COCHE","HORARIO","CUENTA"};
-  for(int i=0;i<4;i++){final int ix=i;TextView item=text(navIcons[i]+"\n"+navNames[i],9,i==1?orange:muted,true);item.setGravity(Gravity.CENTER);nav.addView(item,new LinearLayout.LayoutParams(0,-1,1));if(i==3)item.setOnClickListener(v->settingsDialog());}
+  addNav();
   if(api.isLinked())refreshVehicleData();
  }
+ private void addNav(){
+  LinearLayout nav=row();nav.setGravity(Gravity.CENTER);nav.setBackground(solid(Color.rgb(17,25,35),14));LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,dp(49));np.topMargin=dp(6);root.addView(nav,np);
+  String[] icons={"⌂","ϟ","❄","🚘","▤","♙"};String[] names={"INICIO","ENERGÍA","CLIMA","COCHE","MEDIA","CUENTA"};
+  for(int i=0;i<6;i++){final int ix=i;LinearLayout cell=col();cell.setGravity(Gravity.CENTER);nav.addView(cell,new LinearLayout.LayoutParams(0,-1,1));TextView ico=text(icons[i],17,i==currentTab?orange:muted,true);ico.setGravity(Gravity.CENTER);cell.addView(ico);TextView label=text(names[i],7,i==currentTab?orange:muted,true);label.setGravity(Gravity.CENTER);cell.addView(label);cell.setOnClickListener(v->{currentTab=ix;render();});}
+ }
+ private void renderSection(){
+  getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);getWindow().getDecorView().setSystemUiVisibility(0);
+  root=col();root.setPadding(dp(14),dp(8),dp(14),dp(5));root.setBackgroundColor(bg);setContentView(root);
+  LinearLayout head=row();head.setGravity(Gravity.CENTER_VERTICAL);root.addView(head,new LinearLayout.LayoutParams(-1,dp(52)));
+  LinearLayout titles=col();head.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
+  titles.addView(text("BREYDE SPRING",10,orange,true));
+  String[] pageNames={"INICIO","ENERGÍA","CLIMATIZACIÓN","VEHÍCULO","MEDIA NAV","CUENTA"};
+  titles.addView(text(pageNames[currentTab],21,white,true));
+  TextView state=text(api.isLinked()?"● CONECTADO":"○ SIN VINCULAR",9,api.isLinked()?green:muted,true);head.addView(state);
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout body=col();body.setPadding(0,dp(5),0,dp(8));scroll.addView(body);
+  if(currentTab==1)energyPage(body);
+  else if(currentTab==2)climatePage(body);
+  else if(currentTab==3)vehiclePage(body);
+  else if(currentTab==4)mediaPage(body);
+  else if(currentTab==5)accountPage(body);
+  addNav();
+ }
+ private void energyPage(LinearLayout body){
+  sectionCard(body,"BATERÍA Y CARGA","Datos de batería facilitados por Dacia");
+  LinearLayout c=card();body.addView(c);c.addView(text("NIVEL DE BATERÍA",11,muted,true));c.addView(text(batteryValue==null?"Consulta desde Inicio":batteryValue.getText().toString(),30,white,true));c.addView(text("AUTONOMÍA ESTIMADA",10,muted,true));c.addView(text(batteryRange==null?"No disponible":batteryRange.getText().toString(),18,white,true));c.addView(text("ESTADO DE CARGA",10,muted,true));c.addView(text(batteryCharge==null?"No consultado":batteryCharge.getText().toString(),13,orange,true));c.addView(text("TIEMPO RESTANTE",10,muted,true));c.addView(text(batteryTime==null?"No disponible":batteryTime.getText().toString(),15,white,true));
+  Button refresh=primary("ACTUALIZAR DATOS DE DACIA");c.addView(refresh);refresh.setOnClickListener(v->refreshVehicleData());
+  sectionCard(body,"PROGRAMACIÓN DE CARGA","La API debe confirmar disponibilidad para este Spring antes de activar controles.");
+  body.addView(infoCard("Carga programada","Consulta de horarios y modo de carga: pendiente de validar para el vehículo. No se enviará ninguna orden hasta confirmar compatibilidad."));
+  if(api.isLinked())refreshVehicleData();else body.addView(infoCard("Cuenta sin vincular","Vincula My Dacia desde Cuenta para consultar la información real."));
+ }
+ private void climatePage(LinearLayout body){
+  sectionCard(body,"CONTROL REMOTO DEL HABITÁCULO","Órdenes reales enviadas a Dacia");
+  LinearLayout c=card();body.addView(c);c.addView(text("CLIMATIZACIÓN",16,white,true));c.addView(text("Puedes encender o detener la climatización de forma remota.",11,muted,false));
+  Button start=primary("ENCENDER CLIMATIZACIÓN");c.addView(start);start.setOnClickListener(v->confirmAction(true));
+  Button stop=secondary("DETENER CLIMATIZACIÓN");c.addView(stop);stop.setOnClickListener(v->confirmAction(false));
+  c.addView(text("La temperatura objetivo actual de la orden es 20 °C.",10,muted,false));
+  sectionCard(body,"PROGRAMACIÓN SEMANAL","Automatización de encendido guardada en el dispositivo");
+  LinearLayout s=card();body.addView(s);String[] ds={"L","M","X","J","V","S","D"};LinearLayout daysRow=row();s.addView(daysRow);
+  for(int i=0;i<7;i++){final int ix=i;CheckBox cb=new CheckBox(this);cb.setText(ds[i]);cb.setTextColor(white);cb.setTextSize(11);cb.setButtonTintList(android.content.res.ColorStateList.valueOf(orange));cb.setChecked(days[ix]);cb.setOnCheckedChangeListener((b,v)->days[ix]=v);daysRow.addView(cb,new LinearLayout.LayoutParams(0,dp(42),1));}
+  Button time=secondary(String.format("HORA DE ENCENDIDO · %02d:%02d",hour,minute));s.addView(time);time.setOnClickListener(v->new TimePickerDialog(this,(x,h,m)->{hour=h;minute=m;time.setText(String.format("HORA DE ENCENDIDO · %02d:%02d",h,m));},hour,minute,true).show());
+  Button save=primary("GUARDAR PROGRAMACIÓN");s.addView(save);save.setOnClickListener(v->saveSchedule());
+  Button off=secondary("DESACTIVAR HORARIO");s.addView(off);off.setOnClickListener(v->{ScheduleStore.disable(this);toast("Programación desactivada");});
+  s.addView(text("La programación necesita que el móvil tenga conexión a Internet y permiso para alarmas exactas.",10,muted,false));
+ }
+ private void vehiclePage(LinearLayout body){
+  sectionCard(body,"DATOS DEL VEHÍCULO","Identificación y telemetría disponible");
+  body.addView(infoCard("Vehículo",api.isLinked()?api.vehicle():"No vinculado"));
+  body.addView(infoCard("Kilometraje","Pendiente de integrar y validar el endpoint de odómetro para este Spring."));
+  body.addView(infoCard("Localización GPS","Pendiente de validar. La posición solo se mostrará si Dacia facilita una ubicación reciente."));
+  body.addView(infoCard("Puertas y cierre","Estado no consultado todavía. No se mostrarán estados supuestos."));
+  body.addView(infoCard("Neumáticos y alertas","Pendiente de validar disponibilidad de presiones y avisos en la API de tu vehículo."));
+  body.addView(infoCard("Claxon y luces","La API general contempla algunas órdenes para determinados modelos; no están habilitadas hasta comprobar compatibilidad y seguridad en el Spring."));
+ }
+ private void mediaPage(LinearLayout body){
+  sectionCard(body,"MEDIA NAV EVOLUTION","Sistema multimedia del Dacia Spring Comfort Plus 2022");
+  body.addView(infoCard("Mapas GPS","Las actualizaciones oficiales de cartografía se gestionan con Dacia Map Update y el procedimiento USB compatible con el equipo."));
+  body.addView(infoCard("Software del navegador","La comprobación e instalación de firmware se realiza con el procedimiento oficial Media Nav Evolution Toolbox cuando exista una versión compatible."));
+  body.addView(infoCard("Desde BREYDE SPRING","Esta pestaña organiza la información y el proceso. La API remota del vehículo no instala firmware del navegador ni del sistema del coche."));
+  Button maps=primary("INFORMACIÓN OFICIAL DACIA");body.addView(maps);maps.setOnClickListener(v->openUrl("https://www.dacia.es/")); 
+  body.addView(infoCard("Versión instalada","Anota aquí la versión que aparece en Ajustes → Sistema → Versión del sistema. Todavía no se ha consultado automáticamente."));
+ }
+ private void accountPage(LinearLayout body){
+  sectionCard(body,"CUENTA MY DACIA","Conexión segura con tu vehículo");
+  body.addView(infoCard("Estado",api.isLinked()?"Cuenta vinculada · "+api.vehicle():"Todavía no hay una cuenta vinculada."));
+  Button link=primary(api.isLinked()?"VOLVER A VINCULAR":"VINCULAR MY DACIA");body.addView(link);link.setOnClickListener(v->loginDialog());
+  body.addView(infoCard("Privacidad","La sesión se guarda cifrada en este dispositivo. La aplicación no muestra la contraseña en la pantalla principal."));
+  body.addView(infoCard("Servicios conectados","La disponibilidad de cada dato depende del equipamiento, los permisos de la cuenta y los servicios activos de Dacia."));
+ }
+ private void sectionCard(LinearLayout body,String title,String subtitle){LinearLayout h=col();h.setPadding(dp(2),dp(7),dp(2),dp(8));body.addView(h);h.addView(text(title,14,white,true));h.addView(text(subtitle,10,muted,false));}
+ private LinearLayout infoCard(String title,String detail){LinearLayout c=card();c.addView(text(title,13,white,true));c.addView(text(detail,11,muted,false));return c;}
+ private void openUrl(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("No se pudo abrir el enlace.");}}
+
 
 
  private class BatteryRing extends View {
