@@ -39,3 +39,15 @@ dependencies {
  implementation 'androidx.security:security-crypto:1.1.0-alpha06'
  implementation 'androidx.core:core:1.15.0'
 }
+
+// Decode the exact user-supplied launcher icon before Android resource processing.
+tasks.register('decodeLauncherIcon') {
+ doLast {
+  def encoded = file("$rootDir/icon-assets/breyde-spring-icon.jpg.b64")
+  if (!encoded.exists()) throw new GradleException("Missing BREYDE SPRING icon asset")
+  def output = file("$projectDir/src/main/res/drawable-nodpi/ic_launcher_custom.jpg")
+  output.parentFile.mkdirs()
+  output.bytes = java.util.Base64.decoder.decode(encoded.text.trim())
+ }
+}
+tasks.named('preBuild').configure { dependsOn('decodeLauncherIcon') }
