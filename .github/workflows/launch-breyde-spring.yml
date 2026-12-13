@@ -47,7 +47,9 @@ jobs:
           echo "$KEYSTORE_B64" | base64 --decode > spring-source/breyde-spring/app/build/keys/breyde-spring-release.jks
       - name: Compile signed BREYDE SPRING
         working-directory: spring-source/breyde-spring
-        run: gradle --no-daemon assembleRelease
+        run: |
+          echo 'Building corrected BREYDE SPRING 1.4.3 source'
+          gradle --no-daemon assembleRelease
       - name: Verify APK
         run: |
           set -euo pipefail
