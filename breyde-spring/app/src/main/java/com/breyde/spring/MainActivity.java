@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
    try{
     JSONObject snapshot=api.vehicleSnapshot();
     runOnUiThread(()->{
-     if(vehicleRawData!=null)vehicleRawData.setText(snapshot.toString(2));
+     if(vehicleRawData!=null)vehicleRawData.setText(snapshot.toString());
      vehicleLoading=false;
     });
    }catch(Exception e){runOnUiThread(()->{if(vehicleRawData!=null)vehicleRawData.setText("Error general de conexión: "+e.getMessage());vehicleLoading=false;});}
