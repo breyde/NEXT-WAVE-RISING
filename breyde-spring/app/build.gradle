@@ -1,8 +1,39 @@
 plugins { id 'com.android.application' }
+
+def signingStorePassword = System.getenv("BREYDE_SPRING_STORE_PASSWORD")
+def signingKeyPassword = System.getenv("BREYDE_SPRING_KEY_PASSWORD")
+def signingKeyAlias = System.getenv("BREYDE_SPRING_KEY_ALIAS")
+def signingReady = [signingStorePassword, signingKeyPassword, signingKeyAlias].every { it != null && !it.isBlank() } &&
+        System.getenv("BREYDE_SPRING_KEYSTORE_BASE64") != null
+
 android {
  namespace 'com.breyde.spring'
  compileSdk 35
- defaultConfig { applicationId 'com.breyde.spring'; minSdk 23; targetSdk 35; versionCode 3; versionName '1.2.0' }
+ defaultConfig {
+  applicationId 'com.breyde.spring'
+  minSdk 23
+  targetSdk 35
+  versionCode 3
+  versionName '1.2.0'
+ }
+ signingConfigs {
+  release {
+   if (signingReady) {
+    storeFile file("$buildDir/keys/breyde-spring-release.jks")
+    storePassword signingStorePassword
+    keyAlias signingKeyAlias
+    keyPassword signingKeyPassword
+   }
+  }
+ }
+ buildTypes {
+  release {
+   if (signingReady) {
+    signingConfig signingConfigs.release
+   }
+   minifyEnabled false
+  }
+ }
 }
 dependencies {
  implementation 'androidx.security:security-crypto:1.1.0-alpha06'
