@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
  }
  private void addNav(){
   LinearLayout nav=row();nav.setGravity(Gravity.CENTER);nav.setBackground(solid(Color.rgb(17,25,35),14));LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,dp(58));np.topMargin=dp(5);root.addView(nav,np);nav.setElevation(dp(8));
-  String[] icons={"⌂","🔋","❄","🚘","📍","☷","♙"};String[] names={"INICIO","BATERÍA","CLIMA","COCHE","MAPA","HIST.","CUENTA"};int[] tabs={0,1,2,3,7,6,5};
+  String[] icons={"⌂","🔋","❄","🚘","📍","☷","♙","▤"};String[] names={"INICIO","BATERÍA","CLIMA","COCHE","MAPA","HIST.","CUENTA","CONTR."};int[] tabs={0,1,2,3,7,6,5,8};
   for(int i=0;i<tabs.length;i++){final int ix=tabs[i];LinearLayout cell=col();cell.setGravity(Gravity.CENTER);nav.addView(cell,new LinearLayout.LayoutParams(0,-1,1));TextView ico=text(icons[i],19,ix==currentTab?orange:muted,true);ico.setGravity(Gravity.CENTER);cell.addView(ico);TextView label=text(names[i],9,ix==currentTab?orange:muted,true);label.setGravity(Gravity.CENTER);cell.addView(label);cell.setOnClickListener(v->{currentTab=ix;render();});}
  }
  private void renderSection(){
@@ -114,7 +114,7 @@ public class MainActivity extends Activity {
   LinearLayout head=row();head.setGravity(Gravity.CENTER_VERTICAL);root.addView(head,new LinearLayout.LayoutParams(-1,dp(52)));
   LinearLayout titles=col();head.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
   titles.addView(text("BREYDE SPRING",10,orange,true));
-  String[] pageNames={"INICIO","BATERÍA Y CARGA","CLIMATIZACIÓN","VEHÍCULO","MEDIA NAV","CUENTA","HISTORIAL","MAPA"};
+  String[] pageNames={"INICIO","BATERÍA Y CARGA","CLIMATIZACIÓN","VEHÍCULO","MEDIA NAV","CUENTA","HISTORIAL","MAPA","CONTRATOS Y GARANTÍAS"};
   titles.addView(text(pageNames[currentTab],21,white,true));
   TextView state=text(api.isLinked()?"● CONECTADO":"○ SIN VINCULAR",9,api.isLinked()?green:muted,true);head.addView(state);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -126,6 +126,7 @@ public class MainActivity extends Activity {
   else if(currentTab==5)accountPage(body);
   else if(currentTab==6)historyPage(body);
   else if(currentTab==7)mapPage(body);
+  else if(currentTab==8)contractsPage(body);
   addNav();
  }
  private static class ChargeEvent { boolean[] days={false,true,true,true,true,true,false}; int hour=1,minute=0; boolean start=true; }
@@ -224,6 +225,34 @@ public class MainActivity extends Activity {
  }
  private void loadMapLocation(TextView coords,WebView map){if(!api.isLinked()){coords.setText("Vincula My Dacia para consultar la ubicación.");return;}io.execute(()->{try{org.json.JSONObject snap=api.vehicleSnapshot();org.json.JSONObject loc=snap.optJSONObject("location");org.json.JSONObject resp=loc==null?null:loc.optJSONObject("response");org.json.JSONObject a=nestedAttributes(resp);if(a==null)throw new Exception(loc==null?"Dacia no devolvió ubicación":loc.optString("error","Ubicación no disponible"));String lat=firstString(a,"gpsLatitude"),lon=firstString(a,"gpsLongitude");if(lat.isEmpty()||lon.isEmpty())throw new Exception("Dacia no devolvió coordenadas GPS.");double latitude=Double.parseDouble(lat),longitude=Double.parseDouble(lon);if(latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180)throw new Exception("Coordenadas GPS no válidas.");String point=lat+","+lon;String stamp=firstString(a,"lastUpdateTime");String html=mapHtml(latitude,longitude);runOnUiThread(()->{coords.setText(point+"\nÚltima actualización: "+(stamp.isEmpty()?"No indicada":stamp));coords.setTag(point);map.loadDataWithBaseURL("https://unpkg.com/",html,"text/html","UTF-8",null);});}catch(Exception e){runOnUiThread(()->{coords.setText("Ubicación no disponible: "+e.getMessage());map.loadDataWithBaseURL(null,"<html><body style='background:#141d27;color:white;padding:20px'>No se pudo cargar la posición GPS.</body></html>","text/html","UTF-8",null);});}});}
  private String mapHtml(double lat,double lon){return "<!doctype html><html><head><meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1'><link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'><style>html,body,#map{height:100%;margin:0;background:#141d27}</style></head><body><div id='map'></div><script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script><script>var p=["+lat+","+lon+"];var map=L.map('map').setView(p,16);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);var car=L.divIcon({className:'',html:'<div style=\"font-size:30px;text-shadow:0 1px 5px #000\">🚗</div>',iconSize:[36,36],iconAnchor:[18,18]});L.marker(p,{icon:car}).addTo(map).bindPopup('<b>Tu Dacia Spring</b>').openPopup();setTimeout(function(){map.invalidateSize()},500);</script></body></html>";}
+ private void contractsPage(LinearLayout body){
+  sectionCard(body,"MIS CONTRATOS DACIA","Consulta online de contratos, garantías y servicios asociados a tu Spring.");
+  body.addView(infoCard("Datos directos de Renault","La pestaña solicita los contratos a la cuenta My Dacia vinculada. Solo se mostrarán los datos que el servidor autorice y devuelva."));
+  LinearLayout panel=card();body.addView(panel);
+  TextView contractStatus=text(api.isLinked()?"Preparado para consultar My Dacia":"Vincula primero tu cuenta My Dacia",11,muted,false);panel.addView(contractStatus);
+  Button refresh=primary("↻ CONSULTAR CONTRATOS ONLINE");panel.addView(refresh);
+  TextView contractData=text("",11,white,false);contractData.setTextIsSelectable(true);contractData.setTypeface(Typeface.MONOSPACE);contractData.setPadding(0,dp(8),0,dp(4));panel.addView(contractData);
+  refresh.setOnClickListener(v->loadContracts(contractStatus,contractData,refresh));
+  if(api.isLinked())loadContracts(contractStatus,contractData,refresh);
+  sectionCard(body,"QUÉ SE CONSULTA","Renault puede devolver cada bloque o indicar que no está disponible para este vehículo/cuenta.");
+  body.addView(infoCard("Servicios conectados","Contratos y vigencia de los servicios conectados, cuando estén asociados."));
+  body.addView(infoCard("Garantías","Cobertura y fechas que Renault tenga registradas."));
+  body.addView(infoCard("Mantenimiento","Planes de mantenimiento y contratos asociados, si existen."));
+ }
+ private void loadContracts(TextView state,TextView data,Button button){
+  if(!api.isLinked()){state.setText("Cuenta My Dacia sin vincular.");loginDialog();return;}
+  state.setText("Conectando con Renault y consultando contratos…");data.setText("");button.setEnabled(false);button.setText("CONSULTANDO…");
+  io.execute(()->{
+   try{
+    JSONObject response=api.vehicleContracts();
+    String pretty=response.toString(2);
+    runOnUiThread(()->{state.setText("Respuesta recibida directamente de Renault · "+java.text.DateFormat.getDateTimeInstance().format(new java.util.Date()));data.setText(pretty);button.setEnabled(true);button.setText("↻ ACTUALIZAR CONTRATOS");});
+   }catch(Exception e){
+    String error=e.getMessage()==null?"Error de consulta":e.getMessage();
+    runOnUiThread(()->{state.setText("Renault no ha permitido completar la consulta.");data.setText(error+"\\n\\nNo se han inventado contratos. Comprueba la conexión o vuelve a intentarlo.");button.setEnabled(true);button.setText("↻ REINTENTAR CONSULTA");});
+   }
+  });
+ }
  private void mediaPage(LinearLayout body){
   sectionCard(body,"MEDIA NAV EVOLUTION","Sistema multimedia del Dacia Spring Comfort Plus 2022");
   body.addView(infoCard("Mapas GPS","Las actualizaciones oficiales de cartografía se gestionan con Dacia Map Update y el procedimiento USB compatible con el equipo."));
