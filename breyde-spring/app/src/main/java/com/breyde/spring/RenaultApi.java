@@ -113,6 +113,10 @@ public final class RenaultApi {
     ensure();
     return get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/battery-status?country=ES");
   }
+  public JSONObject cockpitStatus()throws Exception{
+    ensure();
+    return get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v2/cars/"+enc(vin)+"/cockpit?country=ES");
+  }
   // Dacia Spring: carga remota mediante el endpoint KCM pause/resume.
   public String chargeStart() throws Exception {
     ensure();
