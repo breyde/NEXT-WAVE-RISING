@@ -54,40 +54,4 @@ public final class RenaultApi {
     account=foundAccount;vin=foundVin;save();JSONObject detail=get(K+"/commerce/v1","/accounts/"+enc(account)+"/vehicles/"+enc(vin)+"/details?country=ES");JSONObject modelObj=detail.optJSONObject("model");String model=modelObj==null?(foundModel.isEmpty()?"Dacia Spring":foundModel):modelObj.optString("label",foundModel.isEmpty()?"Dacia Spring":foundModel);return "Conectado · "+model+" · "+mask(vin);
   }
   private String mask(String v){return v.length()>6?"••••••"+v.substring(v.length()-6):v;}
-  public String hvacStart()throws Exception{ensure();JSONObject a=new JSONObject().put("action","start").put("targetTemperature",20);JSONObject body=new JSONObject().put("data",new JSONObject().put("type","HvacStart").put("attributes",a));post(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/actions/hvac-start?country=ES",body);return "Orden de calefacción enviada a Dacia.";}
-  public String hvacStop()throws Exception{ensure();JSONObject a=new JSONObject().put("action","cancel");JSONObject body=new JSONObject().put("data",new JSONObject().put("type","HvacStart").put("attributes",a));post(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/actions/hvac-start?country=ES",body);return "Orden de parada enviada a Dacia.";}
-  private void ensure()throws Exception{if(account.isEmpty()||vin.isEmpty()||gigyaToken.isEmpty())throw new Exception("Primero vincula tu cuenta My Dacia en esta aplicación.");if(jwt.isEmpty()){JSONObject t=req("POST",G+"/accounts.getJWT",form("ApiKey",GA,"login_token",gigyaToken,"fields","data.personId,data.gigyaDataCenter","expiration","900"),true);jwt=t.getString("id_token");}}
-  public JSONObject batteryStatus()throws Exception{
-    ensure();
-    JSONObject response=get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v2/cars/"+enc(vin)+"/battery-status?country=ES");
-    JSONObject data=response.optJSONObject("data");
-    if(data==null)throw new Exception("Dacia no devolvió datos de batería.");
-    JSONObject attrs=data.optJSONObject("attributes");
-    if(attrs==null)throw new Exception("La respuesta de batería no contiene atributos.");
-    return new JSONObject().put("attributes",attrs);
-  }
-  public JSONObject vehicleData(String endpoint)throws Exception{
-    ensure();
-    String path;
-    if(endpoint.equals("alerts")) path="/vehicles/"+enc(vin)+"/alerts";
-    else path="/kca/car-adapter/v1/cars/"+enc(vin)+"/"+enc(endpoint);
-    JSONObject response=get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon"+path+"?country=ES");
-    if(endpoint.equals("alerts")) return response;
-    JSONObject data=response.optJSONObject("data");
-    if(data==null) throw new Exception("Dacia no devolvió datos para "+endpoint+".");
-    JSONObject attrs=data.optJSONObject("attributes");
-    if(attrs==null) throw new Exception("Dacia no facilitó atributos para "+endpoint+".");
-    return attrs;
-  }
-  public String hornLights(String target)throws Exception{
-    ensure();
-    if(!target.equals("horn")&&!target.equals("lights")) throw new Exception("Orden no válida.");
-    JSONObject attrs=new JSONObject().put("action","start").put("target",target);
-    JSONObject body=new JSONObject().put("data",new JSONObject().put("type","HornLights").put("attributes",attrs));
-    post(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/actions/horn-lights?country=ES",body);
-    return target.equals("horn")?"Orden de claxon enviada a Dacia.":"Orden de luces enviada a Dacia.";
-  }
-  public boolean isLinked(){return !account.isEmpty()&&!vin.isEmpty();}
-  public String vehicle(){return isLinked()?"Dacia Spring · "+mask(vin):"Sin vincular";}
-  private static class ApiError extends Exception{int code;String reg;ApiError(int c,String m,String r){super("Error de autenticación Dacia "+c+": "+m);code=c;reg=r;}}
-}
+  public String hvacStart()throws Exception{return hvacStart(20);}\n  public String hvacStart(int temperature)throws Exception{ensure();if(temperature<16||temperature>30)throw new Exception("La temperatura debe estar entre 16 y 30 °C.");JSONObject attrs=new JSONObject().put("action","start").put("targetTemperature",temperature);JSONObject body=new JSONObject().put("data",new JSONObject().put("type","HvacStart").put("attributes",attrs));post(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/actions/hvac-start?country=ES",body);return "Orden de climatización enviada a Dacia a "+temperature+" °C."; }}
