@@ -164,8 +164,8 @@ public final class RenaultApi {
     JSONObject out=new JSONObject();
     capture(out,"batteryStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/battery-status?country=ES"));
     capture(out,"hvacStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/hvac-status?country=ES"));
-    capture(out,"charges",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/charges?country=ES&start="+enc(chargeStartDate())));
-    capture(out,"chargeHistory",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/charge-history?country=ES"));
+    capture(out,"charges",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/charges?country=ES&start="+enc(chargeStartDate())+"&end="+enc(chargeEndDate())));
+    capture(out,"chargeHistory",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/charge-history?country=ES&type=day&start="+enc(chargeStartDate())+"&end="+enc(chargeEndDate())));
     capture(out,"cockpit",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/cockpit?country=ES"));
     capture(out,"location",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/location?country=ES"));
     capture(out,"lockStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/lock-status?country=ES"));
@@ -178,6 +178,7 @@ public final class RenaultApi {
     return out;
   }
   private String chargeStartDate() { java.util.Calendar c=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")); c.add(java.util.Calendar.DAY_OF_YEAR,-90); return new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT).format(c.getTime()); }
+  private String chargeEndDate() { return new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT).format(new java.util.Date()); }
   private interface JsonCall { JSONObject run() throws Exception; }
   private void capture(JSONObject out,String name,JsonCall call) {
     try { out.put(name,new JSONObject().put("available",true).put("response",call.run())); }
