@@ -326,9 +326,9 @@ public class MainActivity extends Activity {
  }
  private JSONArray findContractArray(JSONObject response){
   if(response==null)return null;
-  JSONArray arr=response.optJSONArray("value");if(arr!=null)return arr;
-  arr=response.optJSONArray("data");if(arr!=null)return arr;
-  JSONObject data=response.optJSONObject("data");if(data!=null){arr=data.optJSONArray("value");if(arr!=null)return arr;}
+  JSONArray arr=response.optJSONArray("value");if(arr==null)arr=response.optJSONArray("Value");if(arr!=null)return arr;
+  arr=response.optJSONArray("data");if(arr==null)arr=response.optJSONArray("Data");if(arr!=null)return arr;
+  JSONObject data=response.optJSONObject("data");if(data!=null){arr=data.optJSONArray("value");if(arr==null)arr=data.optJSONArray("Value");if(arr!=null)return arr;}
   JSONObject result=response.optJSONObject("result");if(result!=null){arr=result.optJSONArray("value");if(arr!=null)return arr;arr=result.optJSONArray("data");}
   return arr;
  }
