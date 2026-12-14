@@ -559,7 +559,7 @@ public class MainActivity extends Activity {
    final String plateDisplay=plate.isEmpty()?(getVehiclePlate().isEmpty()?"EDITAR PLACA":getVehiclePlate()):plate.toUpperCase(java.util.Locale.ROOT);
    final String mileageCompact=mileage.isEmpty()?"—":formatMetric(mileage,"");
    final String energyCompact=Double.isNaN(energyKwh)?"—":String.format(java.util.Locale.ROOT,"%.1f",energyKwh);
-   final String state=plug==0?"DESCONECTADO":(charging==1.0?"⚡ CARGANDO":(charging==0.0?"CONECTADO · SIN CARGA":(charging==-1.0?"ERROR DE CARGA":"ESTADO NO RECONOCIDO")));
+   final String state=plug==0?"DESCONECTADO":(charging==3.0?"🕒 CARGA PROGRAMADA":(charging==1.0?"⚡ CARGANDO":(charging==0.0?"CONECTADO · SIN CARGA":(charging==-1.0?"ERROR DE CARGA":"ESTADO NO RECONOCIDO"))));
    final boolean chargingNow=(plug==1||plug==3)&&charging==1.0;
    final String tech="Cable: "+(plug==0?"Desconectado":(plug==1||plug==3?"Conectado":"No informado"))+" · Potencia instantánea: "+powerDisplay+"\nVoltaje: "+(volts.isEmpty()?"No facilitado":volts+" V")+" · Temperatura: "+(temp.isEmpty()?"No facilitada":temp);
    runOnUiThread(()->{
