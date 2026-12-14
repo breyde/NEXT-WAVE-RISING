@@ -283,23 +283,29 @@ public class MainActivity extends Activity {
     runOnUiThread(()->{
      results.removeAllViews();
      addInstrumentCluster(results,snap);
-     addSnapshotBlock(results,snap,"myrDashboard","▣","CUADRO DIGITAL · GATEWAY MY DACIA","Lecturas del cuadro remoto de la aplicación My Dacia.");
-     addSnapshotBlock(results,snap,"myrConnectedVehicles","◈","ESTADO DE CONEXIÓN DEL VEHÍCULO","Servicios conectados, funciones disponibles y modo de privacidad.");
-     addSnapshotBlock(results,snap,"myrRemotes","⌁","ESTADOS REMOTOS","Estados e indicadores publicados por My Dacia para este vehículo.");
-     addSnapshotBlock(results,snap,"myrStateRequest","↻","ESTADO AMPLIADO · SOLICITUD","Consulta de lectura asíncrona; Dacia puede no devolver mediciones en la respuesta inmediata.");
-     addSnapshotBlock(results,snap,"batteryStatus","🔋","BATERÍA Y ENERGÍA","Nivel, autonomía, conector, potencia y tiempo restante.");
-     addSnapshotBlock(results,snap,"cockpit","🚗","CUADRO Y KILOMETRAJE","Kilometraje total comunicado por el cuadro.");
-     addSnapshotBlock(results,snap,"charges","⚡","SESIONES DE CARGA · /charges","Registros de carga por sesión, si el vehículo los facilita.");
-     addSnapshotBlock(results,snap,"chargeHistory","🧾","HISTORIAL DE CARGA · /charge-history","Endpoint separado de /charges; puede no estar disponible en XBG1VE.");
-     addSnapshotBlock(results,snap,"hvacStatus","❄","CLIMATIZACIÓN","Estado remoto del habitáculo.");
-     addSnapshotBlock(results,snap,"location","📍","LOCALIZACIÓN GPS","Última posición recibida de Dacia.");
-     addSnapshotBlock(results,snap,"contracts","📄","CONTRATOS Y GARANTÍAS","Contratos conectados, garantía y mantenimiento contratado.");
-     addSnapshotBlock(results,snap,"maintenanceHistory","🧰","HISTORIAL DE MANTENIMIENTO","Intervenciones registradas por Dacia.");
-     addSnapshotBlock(results,snap,"upcomingMaintenance","🗓","PRÓXIMO MANTENIMIENTO","Revisiones futuras si están registradas.");
-     addSnapshotBlock(results,snap,"maintenanceBooklet","📘","LIBRO DIGITAL","Libro de mantenimiento digital, si la cuenta lo permite.");
-     addSnapshotBlock(results,snap,"batteryCertificate","🩺","CERTIFICADO DE BATERÍA","Certificado o documento de batería, si está disponible.");
-     addSnapshotBlock(results,snap,"lockStatus","🔒","CERRADURAS","No se interpreta como funcional si el servidor no lo devuelve.");
-     addSnapshotBlock(results,snap,"tyrePressure","🛞","PRESIÓN DE NEUMÁTICOS","No disponible en la matriz conocida del Spring generación anterior.");
+     sectionCard(results,"01 · CUADRO E IDENTIDAD","Lecturas del cuadro y ficha técnica que My Dacia asocia a este VIN.");
+     addSnapshotBlock(results,snap,"myrDashboard","▣","CUADRO DIGITAL","Lecturas remotas del cuadro My Dacia.");
+     addSnapshotBlock(results,snap,"cockpit","🚗","KILOMETRAJE DEL VEHÍCULO","Totalizador comunicado por el vehículo.");
+     addSnapshotBlock(results,snap,"myrConnectedVehicles","◈","IDENTIDAD Y CONECTIVIDAD","Modelo, familia, fechas, unidad de conectividad, servicios y privacidad.");
+     sectionCard(results,"02 · BATERÍA Y ENERGÍA","Mediciones eléctricas devueltas por Dacia; sin cálculos presentados como lecturas.");
+     addSnapshotBlock(results,snap,"batteryStatus","🔋","ESTADO DE BATERÍA","Nivel, autonomía, conector, potencia y tiempo restante.");
+     addSnapshotBlock(results,snap,"myrStateRequest","↻","ESTADO AMPLIADO","Solicitud asíncrona de kilometraje, batería, neumáticos y mantenimiento.");
+     addSnapshotBlock(results,snap,"batteryCertificate","🩺","CERTIFICADO DE BATERÍA","Documento o certificado asociado al vehículo, si el servicio lo facilita.");
+     sectionCard(results,"03 · CARGA ELÉCTRICA","Estado y registros de recarga.");
+     addSnapshotBlock(results,snap,"charges","⚡","SESIONES DE CARGA","Registros por sesión, si están habilitados.");
+     addSnapshotBlock(results,snap,"chargeHistory","🧾","HISTORIAL DE RECARGA","Historial agregado, si está habilitado para este vehículo.");
+     sectionCard(results,"04 · HABITÁCULO Y CLIMATIZACIÓN","Temperaturas y estado del sistema de climatización.");
+     addSnapshotBlock(results,snap,"hvacStatus","❄","CLIMATIZACIÓN","Estado de climatización comunicado por el vehículo.");
+     addSnapshotBlock(results,snap,"myrRemotes","⌁","FUNCIONES REMOTAS","Funciones disponibles y parámetros que My Dacia publica.");
+     sectionCard(results,"05 · MANTENIMIENTO Y GARANTÍAS","Contratos, revisiones y servicios asociados.");
+     addSnapshotBlock(results,snap,"contracts","📄","CONTRATOS Y GARANTÍAS","Coberturas, fechas, estados y límites contractuales.");
+     addSnapshotBlock(results,snap,"maintenanceHistory","🧰","HISTORIAL DE MANTENIMIENTO","Intervenciones registradas, si existen.");
+     addSnapshotBlock(results,snap,"upcomingMaintenance","🗓","PRÓXIMAS REVISIONES","Mantenimiento futuro registrado por Dacia.");
+     addSnapshotBlock(results,snap,"maintenanceBooklet","📘","LIBRO DIGITAL","Libro digital de mantenimiento, si está disponible.");
+     sectionCard(results,"06 · ESTADO, SEGURIDAD Y LOCALIZACIÓN","Alertas y estados que el servidor autorice a consultar.");
+     addSnapshotBlock(results,snap,"tyrePressure","🛞","PRESIÓN DE NEUMÁTICOS","Mediciones TPMS si este Spring las comunica.");
+     addSnapshotBlock(results,snap,"lockStatus","🔒","CERRADURAS","Estado de cierre si el vehículo lo devuelve.");
+     addSnapshotBlock(results,snap,"location","📍","ÚLTIMA LOCALIZACIÓN","Última posición recibida, si está disponible.");
      state.setText("Consulta finalizada · "+java.text.DateFormat.getDateTimeInstance().format(new java.util.Date())+" · cada servicio tiene su propio estado.");
      button.setEnabled(true);button.setText("↻ ACTUALIZAR SERVICIOS");
     });
@@ -341,34 +347,32 @@ public class MainActivity extends Activity {
   LinearLayout cell=col();cell.setGravity(Gravity.CENTER);parent.addView(cell,new LinearLayout.LayoutParams(0,-2,1));cell.addView(text(value,14,white,true));cell.addView(text(label,8,muted,true));
  }
  private void addSnapshotBlock(LinearLayout parent,JSONObject snap,String key,String icon,String title,String hint){
-  JSONObject block=snap.optJSONObject(key);
-  boolean available=block!=null&&block.optBoolean("available");
-  JSONObject response=block==null?null:block.optJSONObject("response");
-  LinearLayout c=card();parent.addView(c);
-  LinearLayout h=row();h.setGravity(Gravity.CENTER_VERTICAL);c.addView(h);
-  h.addView(text(icon,22,orange,true));
-  LinearLayout labels=col();labels.setPadding(dp(9),0,0,0);h.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
-  labels.addView(text(title,12,white,true));
-  String statusLabel=available?"DATOS RECIBIDOS DE DACIA":classifyApiStatus(block);
-  labels.addView(text(statusLabel,9,available?green:muted,true));
-  c.addView(text(hint,10,muted,false));
-  if(!available){
-   String error=block==null?"El servicio no respondió.":block.optString("error","Dacia no facilitó este dato.");
-   c.addView(text(friendlyApiError(error),10,muted,false));
-   return;
-  }
+  JSONObject block=snap.optJSONObject(key);boolean available=block!=null&&block.optBoolean("available");JSONObject response=block==null?null:block.optJSONObject("response");
+  LinearLayout c=card();parent.addView(c);LinearLayout h=row();h.setGravity(Gravity.CENTER_VERTICAL);c.addView(h);h.addView(text(icon,21,Color.rgb(92,205,235),true));
+  LinearLayout labels=col();labels.setPadding(dp(9),0,0,0);h.addView(labels,new LinearLayout.LayoutParams(0,-2,1));labels.addView(text(title,12,white,true));
+  labels.addView(text(available?"DATOS RECIBIDOS":classifyApiStatus(block),9,available?green:muted,true));c.addView(text(hint,10,muted,false));
+  if(!available){String error=block==null?"El servicio no respondió.":block.optString("error","Dacia no facilitó este dato.");c.addView(text(friendlyApiError(error),10,muted,false));return;}
   if("contracts".equals(key)&&response!=null){renderContractGroups(c,response);return;}
-  if("myrStateRequest".equals(key)&&response!=null&&response.length()==0){c.addView(text("Solicitud aceptada por Dacia. El endpoint procesa esta consulta de forma asíncrona y no incluye mediciones en la respuesta inmediata.",10,muted,false));return;}
-  if(response!=null){
-   java.util.ArrayList<String> fields=new java.util.ArrayList<>();
-   collectJsonFields(response,"",fields,0);
-   if(fields.isEmpty())c.addView(text("Renault respondió, pero no incluyó datos que se puedan mostrar en este bloque.",10,muted,false));
-   else{
-    LinearLayout grid=col();grid.setPadding(0,dp(7),0,dp(2));c.addView(grid);
-    for(String field:fields){String pretty=humanizeJsonField(field);TextView line=text(pretty,11,white,false);line.setPadding(0,dp(3),0,dp(3));grid.addView(line);}
-   }
-  }else c.addView(text("Renault confirmó la consulta, sin contenido interpretable.",10,muted,false));
+  if("myrStateRequest".equals(key)&&response!=null&&response.length()==0){c.addView(text("Dacia aceptó la consulta, pero no incluyó datos en esta respuesta inmediata.",10,muted,false));return;}
+  if(response==null||response.length()==0){c.addView(text("Servicio consultado · sin campos de información en esta respuesta.",10,muted,false));return;}
+  java.util.ArrayList<String> fields=new java.util.ArrayList<>();collectJsonFields(response,"",fields,0);
+  if(fields.isEmpty()){c.addView(text("Dacia respondió, pero no incluyó valores que se puedan mostrar.",10,muted,false));return;}
+  c.addView(text(fields.size()+" datos recibidos · valores originales del servicio",9,Color.rgb(94,196,222),true));LinearLayout grid=col();grid.setPadding(0,dp(6),0,0);c.addView(grid);
+  for(String field:fields){int split=field.lastIndexOf("  =  ");if(split<0)continue;String path=field.substring(0,split),value=field.substring(split+5);String keyName=path.substring(path.lastIndexOf('.')+1);String label=humanFieldLabel(keyName,path);
+   if("featureId".equalsIgnoreCase(keyName))value=featureDescription(value);else if("status".equalsIgnoreCase(keyName)||"statusLabel".equalsIgnoreCase(keyName))value=prettyStatus(value);else if(keyName.toLowerCase(java.util.Locale.ROOT).contains("date")&&value.length()>=10)value=displayDate(value);
+   LinearLayout line=row();line.setGravity(Gravity.CENTER_VERTICAL);line.setPadding(0,dp(5),0,dp(5));grid.addView(line);TextView l=text(label,10,muted,false);line.addView(l,new LinearLayout.LayoutParams(0,-2,1));TextView v=text(value,11,white,true);v.setGravity(Gravity.RIGHT);v.setMaxWidth(dp(205));line.addView(v);View sep=new View(this);sep.setBackgroundColor(Color.rgb(42,54,67));grid.addView(sep,new LinearLayout.LayoutParams(-1,dp(1)));
+  }
  }
+ private String humanFieldLabel(String key,String path){
+  String k=key.toLowerCase(java.util.Locale.ROOT);
+  if(k.equals("featureid"))return "Función remota";if(k.equals("registrationdate"))return "Fecha de matriculación";if(k.equals("passtosalesdate"))return "Fecha de fabricación/venta";if(k.equals("enginetype"))return "Código de motor";if(k.equals("engineratio"))return "Relación de motor";if(k.equals("modelscr"))return "Código de variante";if(k.equals("model"))return "Modelo";if(k.equals("family"))return "Familia";if(k.equals("battery"))return "Batería";if(k.equals("tcu"))return "Unidad de conectividad";if(k.equals("radiotype"))return "Sistema multimedia";if(k.equals("gearbox"))return "Transmisión";if(k.equals("energy"))return "Energía";if(k.equals("bodytype"))return "Carrocería";if(k.equals("steeringside"))return "Lado del volante";
+  if(k.equals("label"))return path.toLowerCase(java.util.Locale.ROOT).contains("country")?"País":"Descripción";if(k.equals("code")||k.equals("codigo"))return "Código técnico";if(k.equals("status")||k.equals("statuslabel"))return "Estado";if(k.equals("timestamp")||k.contains("lastupdated"))return "Última actualización";if(k.equals("batterylevel"))return "Nivel de batería";if(k.equals("batteryautonomy"))return "Autonomía";if(k.equals("chargingremainingtime"))return "Tiempo de carga restante";if(k.equals("chargingstatus"))return "Estado de carga";if(k.equals("plugstatus"))return "Conector";if(k.equals("charginginstantaneouspower"))return "Potencia instantánea";if(k.equals("hvacthreshold"))return "Temperatura objetivo";if(k.equals("internaltemperature"))return "Temperatura interior";if(k.equals("totalmileage"))return "Kilometraje total";if(k.equals("startdate"))return "Fecha de inicio";if(k.equals("enddate"))return "Fecha de finalización";if(k.equals("maximummileage"))return "Kilometraje máximo";if(k.equals("country"))return "País";if(k.equals("brand"))return "Marca";if(k.equals("privacymodestatus"))return "Modo de privacidad";if(k.equals("role"))return "Tipo de usuario";if(k.equals("linktype"))return "Tipo de vinculación";if(k.equals("durationmonths"))return "Duración (meses)";
+  String out=key.replaceAll("([a-z])([A-Z])","$1 $2").replace("_"," ");return out.isEmpty()?"Dato":out.substring(0,1).toUpperCase(java.util.Locale.ROOT)+out.substring(1);
+ }
+ private String featureDescription(String id){
+  if("202".equals(id))return "202 · Kilometraje";if("345".equals(id))return "345 · Salud de batería híbrida (no confirmada en este eléctrico)";if("366".equals(id))return "366 · Climatización remota";if("362".equals(id))return "362 · Área alcanzable en mapa";if("820".equals(id)||"204".equals(id))return id+" · Mantenimiento conectado / alertas";if("831".equals(id))return "831 · Presión de neumáticos";if("833".equals(id))return "833 · Pausa/reanudación de carga";if("12".equals(id))return "12 · Localizar vehículo";if("806".equals(id))return "806 · Climatización con temperatura ajustable";return id+" · Función publicada por Dacia";
+ }
+ private String prettyStatus(String value){if("on".equalsIgnoreCase(value))return "Activado";if("off".equalsIgnoreCase(value))return "Desactivado";if("ACTIVE".equalsIgnoreCase(value))return "Activo";if("ENDED".equalsIgnoreCase(value))return "Finalizado";if("SOON_EXPIRED".equalsIgnoreCase(value))return "Próximo a caducar";return value;}
  private String friendlyApiError(String error){
   String e=error==null?"":error.toLowerCase(java.util.Locale.ROOT);
   if(e.contains("http 404")||e.contains("not-found")||e.contains("not found"))return "Este servicio no ofrece una ruta disponible para esta cuenta o vehículo.";
@@ -445,7 +449,7 @@ public class MainActivity extends Activity {
  private void collectJsonFields(Object node,String path,java.util.List<String> out,int depth){
   if(node==null||node==JSONObject.NULL||out.size()>=48||depth>8)return;
   if(node instanceof JSONObject){
-   JSONObject o=(JSONObject)node;java.util.Iterator<String> it=o.keys();while(it.hasNext()&&out.size()<48){String k=it.next();String low=k.toLowerCase(java.util.Locale.ROOT);if(low.contains("token")||low.contains("password")||low.contains("secret")||low.contains("authorization")||low.equals("vin")||low.contains("accountid"))continue;collectJsonFields(o.opt(k),path.isEmpty()?k:path+"."+k,out,depth+1);}
+   JSONObject o=(JSONObject)node;java.util.Iterator<String> it=o.keys();while(it.hasNext()&&out.size()<48){String k=it.next();String low=k.toLowerCase(java.util.Locale.ROOT);if(low.contains("token")||low.contains("password")||low.contains("secret")||low.contains("authorization")||low.equals("vin")||low.contains("accountid")||low.equals("securityprotocol")||low.equals("firstname")||low.equals("lastname")||low.equals("createdby")||low.equals("lastmodifiedby"))continue;collectJsonFields(o.opt(k),path.isEmpty()?k:path+"."+k,out,depth+1);}
   }else if(node instanceof JSONArray){
    JSONArray a=(JSONArray)node;for(int i=0;i<a.length()&&out.size()<48;i++)collectJsonFields(a.opt(i),path+"["+i+"]",out,depth+1);
   }else{
