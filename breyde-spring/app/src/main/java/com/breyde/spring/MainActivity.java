@@ -17,6 +17,7 @@ import org.json.JSONObject;
 import org.json.JSONArray;
 
 public class MainActivity extends Activity {
+ // DASHBOARD_REFERENCE_STYLE_1_6_0
  private final int bg=Color.rgb(12,17,25), panel=Color.rgb(25,34,45), panel2=Color.rgb(34,44,57), orange=Color.rgb(255,112,32), white=Color.WHITE, muted=Color.rgb(158,172,188), green=Color.rgb(65,210,139);
  private final boolean[] days={false,true,true,true,true,true,false};
  private int hour=8,minute=0,targetTemperature=20;
