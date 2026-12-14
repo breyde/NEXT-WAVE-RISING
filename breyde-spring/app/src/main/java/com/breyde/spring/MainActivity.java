@@ -282,6 +282,11 @@ public class MainActivity extends Activity {
     JSONObject snap=api.vehicleSnapshot();
     runOnUiThread(()->{
      results.removeAllViews();
+     addInstrumentCluster(results,snap);
+     addSnapshotBlock(results,snap,"myrDashboard","▣","CUADRO DIGITAL · GATEWAY MY DACIA","Lecturas del cuadro remoto de la aplicación My Dacia.");
+     addSnapshotBlock(results,snap,"myrConnectedVehicles","◈","ESTADO DE CONEXIÓN DEL VEHÍCULO","Servicios conectados, funciones disponibles y modo de privacidad.");
+     addSnapshotBlock(results,snap,"myrRemotes","⌁","ESTADOS REMOTOS","Estados e indicadores publicados por My Dacia para este vehículo.");
+     addSnapshotBlock(results,snap,"myrStateRequest","↻","ESTADO AMPLIADO · SOLICITUD","Consulta de lectura asíncrona; Dacia puede no devolver mediciones en la respuesta inmediata.");
      addSnapshotBlock(results,snap,"batteryStatus","🔋","BATERÍA Y ENERGÍA","Nivel, autonomía, conector, potencia y tiempo restante.");
      addSnapshotBlock(results,snap,"cockpit","🚗","CUADRO Y KILOMETRAJE","Kilometraje total comunicado por el cuadro.");
      addSnapshotBlock(results,snap,"charges","⚡","SESIONES DE CARGA · /charges","Registros de carga por sesión, si el vehículo los facilita.");
@@ -301,6 +306,40 @@ public class MainActivity extends Activity {
    }catch(Exception e){runOnUiThread(()->{state.setText("No se pudo completar la consulta: "+(e.getMessage()==null?"error":e.getMessage()));button.setEnabled(true);button.setText("↻ REINTENTAR");});}
   });
  }
+ private void addInstrumentCluster(LinearLayout parent,JSONObject snap){
+  JSONObject dashBlock=snap.optJSONObject("myrDashboard");JSONObject dash=dashBlock==null?null:dashBlock.optJSONObject("response");
+  JSONObject cockpitBlock=snap.optJSONObject("cockpit");JSONObject cockpit=cockpitBlock==null?null:cockpitBlock.optJSONObject("response");
+  JSONObject batteryBlock=snap.optJSONObject("batteryStatus");JSONObject battery=batteryBlock==null?null:batteryBlock.optJSONObject("response");
+  JSONObject remotesBlock=snap.optJSONObject("myrRemotes");JSONObject remotes=remotesBlock==null?null:remotesBlock.optJSONObject("response");
+  String mileage=findStringRecursive(dash,"totalMileage","mileage");if(mileage.isEmpty())mileage=findStringRecursive(cockpit,"totalMileage","mileage");
+  if(!mileage.matches("[0-9]+([.,][0-9]+)?"))mileage="";
+  String levelText=findStringRecursive(battery,"batteryLevel","stateOfCharge","soc","chargeLevel");int level=-1;try{level=(int)Double.parseDouble(levelText);}catch(Exception ignored){}
+  String range=findStringRecursive(battery,"batteryAutonomy","autonomy","estimatedRange","range");if(!range.matches("[0-9]+([.,][0-9]+)?"))range="";
+  String temp=findStringRecursive(remotes,"internalTemperature");String threshold=findStringRecursive(remotes,"hvacThreshold");
+  String stamp=findStringRecursive(dash,"timestamp","lastUpdateTime");if(stamp.isEmpty())stamp=findStringRecursive(cockpit,"timestamp","lastUpdateTime");
+  LinearLayout cluster=col();cluster.setPadding(dp(15),dp(13),dp(15),dp(13));cluster.setBackground(gradient(new int[]{Color.rgb(5,24,39),Color.rgb(10,17,29),Color.rgb(17,29,43)},18));LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(9);parent.addView(cluster,cp);
+  LinearLayout top=row();top.setGravity(Gravity.CENTER_VERTICAL);cluster.addView(top);
+  LinearLayout titleCol=col();top.addView(titleCol,new LinearLayout.LayoutParams(0,-2,1));titleCol.addView(text("BREYDE · DIGITAL COCKPIT",13,Color.rgb(107,225,245),true));titleCol.addView(text("DACIA SPRING ELECTRIC  ·  CUADRO REMOTO",9,muted,true));
+  TextView live=text("● LIVE",9,green,true);live.setPadding(dp(8),dp(5),dp(8),dp(5));live.setBackground(solid(Color.rgb(13,49,47),12));top.addView(live);
+  View line=new View(this);line.setBackgroundColor(Color.rgb(36,83,103));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(1));lp.topMargin=dp(10);lp.bottomMargin=dp(10);cluster.addView(line,lp);
+  LinearLayout main=row();main.setGravity(Gravity.CENTER_VERTICAL);cluster.addView(main);
+  LinearLayout odo=col();odo.setGravity(Gravity.CENTER_VERTICAL);main.addView(odo,new LinearLayout.LayoutParams(0,-2,1));odo.addView(text("ODÓMETRO TOTAL",9,muted,true));
+  TextView km=text(mileage.isEmpty()?"—":formatMetric(mileage," km"),30,Color.rgb(114,226,255),true);km.setSingleLine(true);km.setTextSize(30);odo.addView(km);
+  odo.addView(text(mileage.isEmpty()?"SIN LECTURA DEL CUADRO":"LECTURA COMUNICADA POR DACIA",8,muted,true));
+  FrameLayout gauge=new FrameLayout(this);LinearLayout.LayoutParams gp=new LinearLayout.LayoutParams(dp(88),dp(88));gp.leftMargin=dp(8);main.addView(gauge,gp);
+  BatteryRing ring=new BatteryRing(this);gauge.addView(ring,new FrameLayout.LayoutParams(-1,-1));ring.setLevel(level);
+  LinearLayout gaugeLabel=col();gaugeLabel.setGravity(Gravity.CENTER);gauge.addView(gaugeLabel,new FrameLayout.LayoutParams(-1,-1));gaugeLabel.addView(text(level>=0?level+"%":"—",20,white,true));gaugeLabel.addView(text("BATERÍA",8,muted,true));
+  View line2=new View(this);line2.setBackgroundColor(Color.rgb(36,83,103));LinearLayout.LayoutParams lp2=new LinearLayout.LayoutParams(-1,dp(1));lp2.topMargin=dp(10);lp2.bottomMargin=dp(8);cluster.addView(line2,lp2);
+  LinearLayout stats=row();stats.setGravity(Gravity.CENTER_VERTICAL);cluster.addView(stats);
+  addCockpitStat(stats,"AUTONOMÍA",range.isEmpty()?"—":formatMetric(range," km"));
+  addCockpitStat(stats,"TEMP. INTERIOR",temp.isEmpty()?"—":temp+" °C");
+  addCockpitStat(stats,"CLIMA OBJETIVO",threshold.isEmpty()?"—":threshold+" °C");
+  TextView foot=text(stamp.isEmpty()?"Última lectura: no indicada por Dacia":"ÚLTIMA LECTURA · "+stamp,8,muted,false);foot.setPadding(0,dp(9),0,0);cluster.addView(foot);
+  cluster.addView(text("Los indicadores se rellenan solo con datos recibidos. La velocidad y las revoluciones no se muestran porque este servicio remoto no las está comunicando.",9,muted,false));
+ }
+ private void addCockpitStat(LinearLayout parent,String label,String value){
+  LinearLayout cell=col();cell.setGravity(Gravity.CENTER);parent.addView(cell,new LinearLayout.LayoutParams(0,-2,1));cell.addView(text(value,14,white,true));cell.addView(text(label,8,muted,true));
+ }
  private void addSnapshotBlock(LinearLayout parent,JSONObject snap,String key,String icon,String title,String hint){
   JSONObject block=snap.optJSONObject(key);
   boolean available=block!=null&&block.optBoolean("available");
@@ -319,6 +358,7 @@ public class MainActivity extends Activity {
    return;
   }
   if("contracts".equals(key)&&response!=null){renderContractGroups(c,response);return;}
+  if("myrStateRequest".equals(key)&&response!=null&&response.length()==0){c.addView(text("Solicitud aceptada por Dacia. El endpoint procesa esta consulta de forma asíncrona y no incluye mediciones en la respuesta inmediata.",10,muted,false));return;}
   if(response!=null){
    java.util.ArrayList<String> fields=new java.util.ArrayList<>();
    collectJsonFields(response,"",fields,0);
