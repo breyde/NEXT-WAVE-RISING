@@ -94,13 +94,16 @@ public class MainActivity extends Activity {
   TextView cal=text("▦",21,orange,true);sh.addView(cal);
   LinearLayout st=col();st.setPadding(dp(9),0,0,0);sh.addView(st);st.addView(text("PROGRAMACIÓN SEMANAL",14,white,true));st.addView(text("Automatiza el encendido a la hora elegida",10,muted,false));
   TextView explanation=text("El móvil enviará la orden a Dacia en los días y hora seleccionados.",9,muted,false);explanation.setPadding(0,dp(5),0,dp(2));schedule.addView(explanation);
+  boolean climateEnabledHome=ScheduleStore.isEnabled(this);
+  Button climateMasterHome=secondary(climateEnabledHome?"● PROGRAMACIÓN ACTIVADA · APAGAR":"● PROGRAMACIÓN DESACTIVADA · ACTIVAR");
+  climateMasterHome.setTextColor(white);climateMasterHome.setBackground(solid(climateEnabledHome?Color.rgb(24,125,78):Color.rgb(170,42,48),14));schedule.addView(climateMasterHome);
+  climateMasterHome.setOnClickListener(v->{if(ScheduleStore.isEnabled(this)){ScheduleStore.disable(this);HistoryStore.add(this,"CLIMATIZACIÓN","Programación desactivada y alarmas canceladas.");}else{ScheduleStore.enable(this);HistoryStore.add(this,"CLIMATIZACIÓN","Programación activada; configura y guarda para crear horarios.");}render();});
   LinearLayout dayRow=row();dayRow.setGravity(Gravity.CENTER);schedule.addView(dayRow);
   String[] dayLabels={"L","M","X","J","V","S","D"};
-  for(int i=0;i<7;i++){final int ix=i;CheckBox cb=new CheckBox(this);cb.setText(dayLabels[i]);cb.setTextSize(11);cb.setTextColor(white);cb.setMinHeight(dp(34));cb.setButtonTintList(android.content.res.ColorStateList.valueOf(orange));cb.setChecked(days[i]);cb.setOnCheckedChangeListener((b,v)->days[ix]=v);dayRow.addView(cb,new LinearLayout.LayoutParams(0,dp(38),1));}
-  Button time=secondary(String.format("◷  HORA DE ENCENDIDO   %02d:%02d",hour,minute));time.setTextSize(11);time.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(42)));schedule.addView(time);time.setOnClickListener(v->new TimePickerDialog(this,(x,h,m)->{hour=h;minute=m;time.setText(String.format("◷  HORA DE ENCENDIDO   %02d:%02d",h,m));},hour,minute,true).show());
+  for(int i=0;i<7;i++){final int ix=i;CheckBox cb=new CheckBox(this);cb.setText(dayLabels[i]);cb.setTextSize(11);cb.setTextColor(white);cb.setMinHeight(dp(34));cb.setButtonTintList(android.content.res.ColorStateList.valueOf(orange));cb.setChecked(days[i]);cb.setEnabled(climateEnabledHome);cb.setOnCheckedChangeListener((b,v)->days[ix]=v);dayRow.addView(cb,new LinearLayout.LayoutParams(0,dp(38),1));}
+  Button time=secondary(String.format("◷  HORA DE ENCENDIDO   %02d:%02d",hour,minute));time.setTextSize(11);time.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(42)));schedule.addView(time);time.setEnabled(climateEnabledHome);time.setOnClickListener(v->new TimePickerDialog(this,(x,h,m)->{hour=h;minute=m;time.setText(String.format("◷  HORA DE ENCENDIDO   %02d:%02d",h,m));},hour,minute,true).show());
   LinearLayout sa=row();LinearLayout.LayoutParams sap=new LinearLayout.LayoutParams(-1,dp(44));sap.topMargin=dp(5);schedule.addView(sa,sap);
-  Button save=primary("GUARDAR PROGRAMACIÓN");save.setTextSize(10);save.setLayoutParams(new LinearLayout.LayoutParams(0,dp(44),1));sa.addView(save);save.setOnClickListener(v->saveSchedule());
-  Button disable=secondary("DESACTIVAR HORARIO");disable.setTextSize(10);LinearLayout.LayoutParams dlp=new LinearLayout.LayoutParams(0,dp(44),1);dlp.leftMargin=dp(7);disable.setLayoutParams(dlp);sa.addView(disable);disable.setOnClickListener(v->{ScheduleStore.disable(this);toast("Programación desactivada");});
+  Button save=primary("GUARDAR PROGRAMACIÓN");save.setTextSize(10);save.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(44)));sa.addView(save);save.setEnabled(climateEnabledHome);save.setOnClickListener(v->saveSchedule());
   LinearLayout footer=col();footer.setGravity(Gravity.CENTER);footer.setPadding(0,dp(10),0,dp(4));content.addView(footer);footer.addView(text("BREYDE SPRING · Control independiente para Dacia Spring 2022",9,muted,false));
    footer.addView(text("v"+BuildConfig.VERSION_NAME+"  ·  BUILD "+BuildConfig.VERSION_CODE,9,orange,true));
   addNav();
