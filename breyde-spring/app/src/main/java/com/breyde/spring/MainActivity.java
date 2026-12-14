@@ -4,7 +4,6 @@ import android.app.*;
 import android.os.*;
 import android.content.*;
 import android.graphics.Color;
-import android.graphics.Canvas;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
@@ -38,7 +37,6 @@ public class MainActivity extends Activity {
  private LinearLayout vehicleMetrics;
  private TextView heroRange,heroMileage,heroEnergy,heroPlate,heroConsumption,heroGeneral,heroConnection,batteryPlug,batteryFinish,battery80,batteryVehicleId,batteryStatLevel,batteryStatRange,batteryStatFull,batteryStat80;
  private boolean vehicleLoading=false;
- private ReferencePanelView vehiclePanel,chargePanel;
  private TextView fanIcon,fanState;
  private android.view.animation.RotateAnimation fanRotation;
  private final Handler climateHandler=new Handler(Looper.getMainLooper());
@@ -58,21 +56,46 @@ public class MainActivity extends Activity {
   // La referencia comienza directamente con la tarjeta del vehículo: sin una segunda cabecera encima.
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout content=col();content.setPadding(0,dp(5),0,dp(12));scroll.addView(content);
-  FrameLayout vehicleFrame=new FrameLayout(this);
-  vehiclePanel=new ReferencePanelView(this,false);
-  vehicleFrame.addView(vehiclePanel,new FrameLayout.LayoutParams(-1,-1));
-  ImageView vehiclePhoto=new ImageView(this);vehiclePhoto.setScaleType(ImageView.ScaleType.FIT_CENTER);vehiclePhoto.setBackgroundColor(Color.TRANSPARENT);
-  FrameLayout.LayoutParams vehiclePhotoParams=new FrameLayout.LayoutParams((int)(getResources().getDisplayMetrics().widthPixels*.50f),dp(205),Gravity.TOP|Gravity.CENTER_HORIZONTAL);
-  vehiclePhotoParams.topMargin=dp(104);vehicleFrame.addView(vehiclePhoto,vehiclePhotoParams);loadCarImage(vehiclePhoto);
-  LinearLayout.LayoutParams vehicleFrameParams=new LinearLayout.LayoutParams(-1,(int)(getResources().getDisplayMetrics().widthPixels*.94f));content.addView(vehicleFrame,vehicleFrameParams);
+  LinearLayout hero=col();hero.setPadding(dp(20),dp(17),dp(20),dp(16));GradientDrawable heroSurface=gradient(new int[]{Color.rgb(17,34,47),Color.rgb(10,20,31),Color.rgb(13,28,40)},24);heroSurface.setStroke(dp(1),Color.rgb(56,91,108));hero.setBackground(heroSurface);content.addView(hero,new LinearLayout.LayoutParams(-1,-2));
+  LinearLayout heroTop=row();heroTop.setGravity(Gravity.CENTER_VERTICAL);hero.addView(heroTop,new LinearLayout.LayoutParams(-1,dp(54)));
+  LinearLayout heroBrand=col();heroTop.addView(heroBrand,new LinearLayout.LayoutParams(0,-2,1));heroBrand.addView(text("DACIA SPRING",22,white,true));heroBrand.addView(text("⚡  SPRING ELECTRIC",12,muted,false));
+  TextView heroRomi=text(getVehicleDisplayName().toUpperCase(java.util.Locale.ROOT),15,white,true);heroRomi.setGravity(Gravity.CENTER);heroRomi.setPadding(dp(16),dp(7),dp(16),dp(7));GradientDrawable heroRomiBg=solid(Color.rgb(13,49,60),22);heroRomiBg.setStroke(dp(1),Color.rgb(63,190,204));heroRomi.setBackground(heroRomiBg);heroTop.addView(heroRomi);heroRomi.setOnClickListener(v->editVehicleIdentity());
+  FrameLayout carStage=new FrameLayout(this);LinearLayout.LayoutParams stageParams=new LinearLayout.LayoutParams(-1,dp(250));stageParams.topMargin=dp(2);hero.addView(carStage,stageParams);
+  View platform=new View(this){private final android.graphics.Paint p=new android.graphics.Paint(3);protected void onDraw(android.graphics.Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight();p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(dp(2));p.setColor(Color.argb(70,65,190,211));c.drawOval(dp(7),h*.56f,w-dp(7),h*.96f,p);p.setStrokeWidth(dp(4));p.setColor(Color.rgb(52,211,224));p.setShadowLayer(dp(15),0,0,Color.rgb(22,187,218));c.drawOval(dp(18),h*.61f,w-dp(18),h*.90f,p);p.clearShadowLayer();p.setStrokeWidth(dp(1));p.setColor(Color.argb(190,92,226,235));c.drawOval(dp(31),h*.66f,w-dp(31),h*.86f,p);p.setColor(Color.argb(100,67,180,205));c.drawOval(dp(48),h*.70f,w-dp(48),h*.83f,p);p.setStrokeWidth(dp(1));for(int i=0;i<42;i++){double a=Math.PI*2*i/42.0;float cx=w/2f,cy=h*.76f,rx=w*.43f,ry=h*.18f;float x=(float)(cx+Math.cos(a)*rx),y=(float)(cy+Math.sin(a)*ry);float x2=(float)(cx+Math.cos(a)*(rx-dp(i%3==0?9:4))),y2=(float)(cy+Math.sin(a)*(ry-dp(i%3==0?9:4)));p.setColor(Color.argb(i%3==0?155:65,112,219,226));c.drawLine(x,y,x2,y2,p);}p.setStyle(android.graphics.Paint.Style.FILL);p.setColor(Color.argb(65,24,181,201));c.drawOval(dp(50),h*.72f,w-dp(50),h*.82f,p);}};carStage.addView(platform,new FrameLayout.LayoutParams(-1,-1));
+  View hud=new View(this){private final android.graphics.Paint p=new android.graphics.Paint(3);protected void onDraw(android.graphics.Canvas c){float w=getWidth(),h=getHeight();p.setColor(Color.argb(95,72,194,215));p.setStrokeWidth(dp(1));p.setStyle(android.graphics.Paint.Style.STROKE);c.drawLine(dp(5),h*.20f,dp(5),h*.52f,p);c.drawLine(w-dp(5),h*.20f,w-dp(5),h*.52f,p);for(int i=0;i<4;i++){float y=h*(.24f+i*.065f);c.drawLine(dp(5),y,dp(27+i*5),y,p);c.drawLine(w-dp(5),y,w-dp(27+i*5),y,p);}p.setStyle(android.graphics.Paint.Style.FILL);p.setColor(Color.argb(160,77,214,228));c.drawCircle(dp(5),h*.36f,dp(2),p);c.drawCircle(w-dp(5),h*.36f,dp(2),p);}};carStage.addView(hud,new FrameLayout.LayoutParams(-1,-1));
+  ImageView car=new ImageView(this);car.setScaleType(ImageView.ScaleType.FIT_CENTER);car.setBackgroundColor(Color.TRANSPARENT);car.setElevation(0);FrameLayout.LayoutParams carParams=new FrameLayout.LayoutParams(-1,dp(206),Gravity.CENTER);carParams.bottomMargin=dp(12);carStage.addView(car,carParams);loadCarImage(car);
+  vehicleName=text("SPRING",10,Color.rgb(18,30,40),true);vehicleName.setGravity(Gravity.CENTER);vehicleName.setPadding(dp(16),dp(3),dp(16),dp(3));vehicleName.setBackground(solid(Color.rgb(238,242,245),4));FrameLayout.LayoutParams namePlateParams=new FrameLayout.LayoutParams(-2,dp(24),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);namePlateParams.bottomMargin=dp(22);carStage.addView(vehicleName,namePlateParams);
+  LinearLayout quick=row();quick.setGravity(Gravity.CENTER_VERTICAL);quick.setPadding(0,dp(9),0,dp(5));hero.addView(quick,new LinearLayout.LayoutParams(-1,-2));
+  heroRange=text("— km",18,white,true);heroMileage=text("—",18,white,true);heroEnergy=text("—",18,white,true);heroConsumption=text("—",18,white,true);heroGeneral=text(api.isLinked()?"Conectado":"Sin conexión",16,white,true);
+  quick.addView(metricCell("ϟ","AUTONOMÍA",heroRange),new LinearLayout.LayoutParams(0,-2,1));quick.addView(metricCell("▣","CONSUMO",heroConsumption),new LinearLayout.LayoutParams(0,-2,1));quick.addView(metricCell("▣","ESTADO GENERAL",heroGeneral),new LinearLayout.LayoutParams(0,-2,1));
+  View line=new View(this);line.setBackgroundColor(Color.rgb(54,73,88));LinearLayout.LayoutParams linep=new LinearLayout.LayoutParams(-1,dp(1));linep.topMargin=dp(8);hero.addView(line,linep);
+  LinearLayout connection=row();connection.setGravity(Gravity.CENTER_VERTICAL);connection.setPadding(0,dp(9),0,dp(3));hero.addView(connection);
+  heroConnection=text(api.isLinked()?"Conexión: guardada · En línea":"Conexión: sin vincular",12,api.isLinked()?green:muted,true);connection.addView(heroConnection,new LinearLayout.LayoutParams(-1,-2,1));
+  status=text(api.isLinked()?"Conexión guardada en este dispositivo":"Vincula tu cuenta My Dacia",11,muted,false);status.setGravity(Gravity.CENTER);status.setPadding(0,dp(8),0,0);hero.addView(status);
+  if(!api.isLinked()){TextView connect=text("VINCULAR MI DACIA  +",10,orange,true);hero.addView(connect);connect.setOnClickListener(v->loginDialog());}
   gapIn(content,8);
-  chargePanel=new ReferencePanelView(this,true);chargePanel.setOnClickListener(v->refreshVehicleData());
-  LinearLayout.LayoutParams chargePanelParams=new LinearLayout.LayoutParams(-1,(int)(getResources().getDisplayMetrics().widthPixels*.60f));content.addView(chargePanel,chargePanelParams);
-  batteryValue=text("—",1,white,false);batteryProgress=new BatteryRing(this);batteryRange=text("—",1,white,false);batteryCharge=text("—",1,white,false);batteryTime=text("—",1,white,false);
-  batteryUpdated=text("Consultando datos reales de Dacia…",1,muted,false);batteryPlug=text("—",1,muted,false);batteryFinish=text("—",1,muted,false);battery80=text("—",1,white,false);
-  batteryVehicleId=text("—",1,muted,false);batterySoh=text("—",1,muted,false);batteryStatLevel=text("—",1,white,false);batteryStatRange=text("—",1,white,false);batteryStatFull=text("—",1,white,false);batteryStat80=text("—",1,white,false);
-  batteryDetails=col();
-  heroRange=text("—",1,white,false);heroMileage=text("—",1,white,false);heroEnergy=text("—",1,white,false);heroConsumption=text("—",1,white,false);heroGeneral=text("—",1,white,false);heroConnection=text("—",1,muted,false);heroPlate=text("—",1,white,false);
+  LinearLayout battery=card();battery.setPadding(dp(17),dp(15),dp(17),dp(14));battery.setBackground(gradient(new int[]{Color.rgb(23,35,48),Color.rgb(15,24,35)},22));content.addView(battery,new LinearLayout.LayoutParams(-1,-2));
+  LinearLayout bh=row();bh.setGravity(Gravity.CENTER_VERTICAL);battery.addView(bh,new LinearLayout.LayoutParams(-1,dp(34)));
+  bh.addView(text("ESTADO DE CARGA",18,muted,true),new LinearLayout.LayoutParams(0,-2,1));
+  TextView refresh=text("↻ ACTUALIZAR",13,orange,true);bh.addView(refresh);refresh.setOnClickListener(v->refreshVehicleData());
+  LinearLayout bm=row();bm.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams bmp=new LinearLayout.LayoutParams(-1,-2);bmp.topMargin=dp(8);battery.addView(bm,bmp);
+  FrameLayout ring=new FrameLayout(this);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(132),dp(132));rp.rightMargin=dp(15);bm.addView(ring,rp);
+  batteryProgress=new BatteryRing(this);ring.addView(batteryProgress,new FrameLayout.LayoutParams(dp(124),dp(124),Gravity.CENTER));
+  batteryValue=text("—%",31,white,true);batteryValue.setGravity(Gravity.CENTER);ring.addView(batteryValue,new FrameLayout.LayoutParams(-1,-1));
+  LinearLayout bi=col();bi.setGravity(Gravity.CENTER_VERTICAL);bm.addView(bi,new LinearLayout.LayoutParams(0,-2,1));
+  batteryCharge=text("ESTADO PENDIENTE",15,green,true);bi.addView(batteryCharge);
+  batteryPlug=text("Enchufe: pendiente",13,muted,false);bi.addView(batteryPlug);
+  batteryTime=text("—",15,white,true);LinearLayout timeRow=row();timeRow.setGravity(Gravity.CENTER_VERTICAL);timeRow.setPadding(0,dp(8),0,0);bi.addView(timeRow);timeRow.addView(text("◷  ",17,muted,true));timeRow.addView(batteryTime);
+  batteryFinish=text("Fin estimado · —",13,muted,false);bi.addView(batteryFinish);
+  battery80=text("ϟ  Estimado al 80%: —",14,white,true);LinearLayout.LayoutParams b80p=new LinearLayout.LayoutParams(-1,-2);b80p.topMargin=dp(8);battery.addView(battery80,b80p);
+  View sep=new View(this);sep.setBackgroundColor(Color.rgb(57,75,91));LinearLayout.LayoutParams sepP=new LinearLayout.LayoutParams(-1,dp(1));sepP.topMargin=dp(14);sepP.bottomMargin=dp(10);battery.addView(sep,sepP);
+  LinearLayout stats=row();battery.addView(stats);
+  LinearLayout statA=col();stats.addView(statA,new LinearLayout.LayoutParams(0,-2,1));statA.addView(text("▣  Nivel actual",11,muted,false));batteryStatLevel=text("—",12,white,true);statA.addView(batteryStatLevel);statA.addView(text("◷  Tiempo total (100%)",11,muted,false));batteryStatFull=text("—",12,white,true);statA.addView(batteryStatFull);
+  LinearLayout statB=col();stats.addView(statB,new LinearLayout.LayoutParams(0,-2,1));statB.addView(text("⌁  Autonomía",11,muted,false));batteryStatRange=text("—",12,white,true);statB.addView(batteryStatRange);statB.addView(text("ϟ  Tiempo al 80%",11,muted,false));batteryStat80=text("—",12,white,true);statB.addView(batteryStat80);
+  batteryRange=batteryStatRange;
+  batteryUpdated=text(api.isLinked()?"Consultando datos reales de Dacia…":"Vincula el coche para consultar datos",10,muted,false);LinearLayout.LayoutParams updP=new LinearLayout.LayoutParams(-1,-2);updP.topMargin=dp(10);battery.addView(batteryUpdated);
+  batteryVehicleId=text("ID: "+(getVehiclePlate().isEmpty()?"Matrícula no configurada":getVehiclePlate()),10,muted,false);batteryVehicleId.setGravity(Gravity.RIGHT);batteryVehicleId.setOnClickListener(v->editVehiclePlate());battery.addView(batteryVehicleId);
+  batteryDetails=col();batteryDetails.setPadding(0,dp(6),0,dp(2));battery.addView(batteryDetails);batterySoh=text("SALUD DE BATERÍA · SOH: "+getDataActSoh(),10,muted,false);battery.addView(batterySoh);
   gapIn(content,8);
   LinearLayout climate=card();climate.setPadding(dp(13),dp(9),dp(13),dp(9));content.addView(climate);
   LinearLayout ch=row();ch.setGravity(Gravity.CENTER_VERTICAL);climate.addView(ch);
@@ -589,31 +612,6 @@ public class MainActivity extends Activity {
    }
   }catch(Exception ignored){}});
  }
- private class ReferencePanelView extends View {
-  private final boolean charge; private final android.graphics.Paint p=new android.graphics.Paint(3);
-  private String autonomy="—",consumption="—",general="Sin conexión",connection="Conexión: guardada · En línea",soc="—",chargeState="ESTADO PENDIENTE",plug="Enchufe: —",fullTime="—",finish="—",to80="—",stamp="—",plate="Matrícula no configurada",range="—";
-  private int percent=-1;
-  ReferencePanelView(Context c,boolean isCharge){super(c);charge=isCharge;setLayerType(View.LAYER_TYPE_SOFTWARE,null);}
-  void vehicle(String a,String c,String g,String cn){autonomy=a;consumption=c;general=g;connection=cn;invalidate();}
-  void charging(int pct,String st,String pl,String ft,String fn,String t80,String tm,String id,String km){percent=pct;soc=pct>=0?pct+"%":"—";chargeState=st;plug=pl;fullTime=ft;finish=fn;to80=t80;stamp=tm;plate=id;range=km;invalidate();}
-  private void txt(Canvas c,String s,float x,float y,float size,int color,boolean bold){p.setStyle(android.graphics.Paint.Style.FILL);p.setColor(color);p.setTextSize(size);p.setTypeface(bold?Typeface.create("sans-serif",Typeface.BOLD):Typeface.create("sans-serif",Typeface.NORMAL));c.drawText(s==null?"—":s,x,y,p);}
-  protected void onDraw(Canvas c){super.onDraw(c);float sx=getWidth()/(charge?934f:934f),sy=getHeight()/(charge?588f:888f);c.save();c.scale(sx,sy);
-   p.setShader(new android.graphics.LinearGradient(0,0,934,charge?588:888,charge?new int[]{0xff172332,0xff111c2a}:new int[]{0xff142936,0xff0d1b29},null,android.graphics.Shader.TileMode.CLAMP));c.drawRoundRect(2,2,932,charge?586:886,34,34,p);p.setShader(null);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0xff3d5969);c.drawRoundRect(2,2,932,charge?586:886,34,34,p);p.setStyle(android.graphics.Paint.Style.FILL);
-   if(!charge){
-    txt(c,"DACIA SPRING",42,79,39,Color.WHITE,true);txt(c,"ϟ  SPRING ELECTRIC",44,116,25,0xff9aabba,false);
-    p.setColor(0xff17404a);p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(3);c.drawRoundRect(768,42,894,98,28,28,p);p.setStyle(android.graphics.Paint.Style.FILL);txt(c,getVehicleDisplayName().toUpperCase(java.util.Locale.ROOT),792,80,27,Color.WHITE,true);
-    p.setColor(0xff1d6572);p.setStrokeWidth(4);p.setStyle(android.graphics.Paint.Style.STROKE);c.drawOval(118,430,816,548,p);p.setColor(0xff45d7e3);c.drawOval(142,445,792,532,p);p.setStyle(android.graphics.Paint.Style.FILL);
-    txt(c,autonomy,78,682,36,Color.WHITE,true);txt(c,consumption,360,682,31,Color.WHITE,true);txt(c,general,650,680,29,Color.WHITE,true);
-    txt(c,connection,58,774,23,0xff55d6a1,true);txt(c,"Conexión guardada en este dispositivo",260,854,21,0xffa6b4c3,false);
-   }else{
-    txt(c,"ESTADO DE CARGA",38,72,35,0xffc1ccd7,true);txt(c,"↻ ACTUALIZAR",728,72,27,0xffff8a42,true);
-    p.setStyle(android.graphics.Paint.Style.STROKE);p.setStrokeWidth(15);p.setColor(0xff354958);c.drawArc(48,112,296,360,-90,360,false,p);p.setColor(0xff43d59b);c.drawArc(48,112,296,360,-90,percent<0?0:percent*3.6f,false,p);p.setStyle(android.graphics.Paint.Style.FILL);
-    txt(c,soc,125,254,58,Color.WHITE,true);txt(c,chargeState,340,162,28,0xff51d49d,true);txt(c,plug,340,220,23,0xffb3c0cd,false);
-    txt(c,"Carga al 100%: "+fullTime,340,284,25,0xffd0d9e2,false);txt(c,"Fin estimado · "+finish,340,324,21,0xffaab8c7,false);txt(c,"Estimado al 80%: "+to80,340,386,25,0xffd0d9e2,false);
-    p.setColor(0xff35495a);c.drawRect(38,410,896,412,p);txt(c,"Nivel actual: "+soc,78,466,23,0xffd0d9e2,false);txt(c,"Autonomía: "+range,510,466,23,0xffd0d9e2,false);txt(c,"Tiempo total (100%): "+fullTime,78,510,22,0xffd0d9e2,false);txt(c,"Tiempo al 80%: "+to80,510,510,22,0xffd0d9e2,false);txt(c,"Última lectura: "+stamp,38,558,18,0xffaab8c7,false);txt(c,"ID: "+plate,610,558,18,0xffaab8c7,false);
-   }c.restore();
-  }
- }
  private void refreshVehicleData(){
   if(!api.isLinked()||refreshing)return;refreshing=true;
   if(batteryUpdated!=null)batteryUpdated.setText("Consultando datos reales de Dacia…");
@@ -657,8 +655,6 @@ public class MainActivity extends Activity {
    final String tech="Cable: "+(plug==0?"Desconectado":(plug==1||plug==3?"Conectado":"No informado"))+" · Potencia instantánea: "+powerDisplay+"\nVoltaje: "+(volts.isEmpty()?"No facilitado":volts+" V")+" · Temperatura: "+(temp.isEmpty()?"No facilitada":temp);
    runOnUiThread(()->{
     if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryStatLevel!=null)batteryStatLevel.setText(level>=0?level+"%":"—");if(batteryStatRange!=null)batteryStatRange.setText(range>=0?range+" km":"—");if(batteryStatFull!=null)batteryStatFull.setText(remaining>0?(remaining/60)+" h "+(remaining%60)+" min":"—");if(batteryStat80!=null&&remaining>0&&level>=0&&level<100){int t80=Math.max(0,(int)Math.round(remaining*(80.0-level)/(100.0-level)));batteryStat80.setText((t80/60>0?(t80/60)+" h ":"")+(t80%60)+" min");}if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible en Dacia");batteryTime.setText(remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Tiempo no facilitado por Dacia":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));if(batteryTechnical!=null)batteryTechnical.setText(tech);if(batteryDetails!=null){batteryDetails.removeAllViews();appendBatteryFields(batteryDetails,batterySnapshot,0);}}
-    if(vehiclePanel!=null)vehiclePanel.vehicle(range>=0?range+" km":"—",consumptionDisplay,api.isLinked()?"Conectado · "+(level>=0?level+"%":"En línea"):"Sin conexión",connectionDisplay);
-    if(chargePanel!=null){String full=remaining>0?(remaining/60)+" h "+(remaining%60)+" min":"No disponible";String finishText="—";if(remaining>0){java.util.Calendar et=java.util.Calendar.getInstance();et.add(java.util.Calendar.MINUTE,remaining);finishText=String.format(java.util.Locale.getDefault(),"%02d:%02d",et.get(java.util.Calendar.HOUR_OF_DAY),et.get(java.util.Calendar.MINUTE));}int t80=remaining>0&&level>=0&&level<100?Math.max(0,(int)Math.round(remaining*(80.0-level)/(100.0-level))):-1;String t80Text=t80<0?"—":(t80/60>0?(t80/60)+" h ":"")+(t80%60)+" min";chargePanel.charging(level,state,"Enchufe: "+(plug==0?"Desconectado":((plug==1||plug==3)?"Conectado":"No informado")),full,finishText,t80Text,stamp.isEmpty()?"Datos consultados a Dacia":stamp.replace("T"," ").replace("Z"," UTC"),plateIdDisplay,range>=0?range+" km":"—");}
     if(heroRange!=null)heroRange.setText(range>=0?formatMetric(String.valueOf(range),""):"—");
     if(heroMileage!=null)heroMileage.setText(mileageCompact);
     if(heroEnergy!=null)heroEnergy.setText(energyCompact);
