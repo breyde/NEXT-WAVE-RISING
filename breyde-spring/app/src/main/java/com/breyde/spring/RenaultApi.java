@@ -125,7 +125,7 @@ public final class RenaultApi {
   // Endpoint observado en My Dacia / Kamereon; la disponibilidad depende de la cuenta y del vehículo.
   public JSONObject vehicleContracts() throws Exception {
     ensure();
-    return get(K+"/commerce/v1","/accounts/"+enc(account)+"/vehicles/"+enc(vin)+"/contracts?country=ES&brand=DACIA&connectedServicesContracts=true&warranty=true&warrantyMaintenanceContracts=true");
+    return get(K+"/commerce/v1","/accounts/"+enc(account)+"/vehicles/"+enc(vin)+"/contracts?country=ES&locale=es_ES&brand=DACIA&connectedServicesContracts=true&warranty=true&warrantyMaintenanceContracts=true");
   }
 
   // Dacia Spring: carga remota mediante el endpoint KCM pause/resume.
@@ -170,7 +170,7 @@ public final class RenaultApi {
     capture(out,"location",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/location?country=ES"));
     capture(out,"lockStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/lock-status?country=ES"));
     capture(out,"tyrePressure",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/pressure?country=ES"));
-    capture(out,"contracts",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/vehicles/"+enc(vin)+"/contracts?country=ES&brand=DACIA&connectedServicesContracts=true&warranty=true&warrantyMaintenanceContracts=true"));
+    capture(out,"contracts",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/vehicles/"+enc(vin)+"/contracts?country=ES&locale=es_ES&brand=DACIA&connectedServicesContracts=true&warranty=true&warrantyMaintenanceContracts=true"));
     capture(out,"maintenanceHistory",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/maintenance-history?country=ES"));
     capture(out,"upcomingMaintenance",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/upcoming-maintenance?country=ES"));
     capture(out,"maintenanceBooklet",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/digital-maintenance-booklet?country=ES"));
