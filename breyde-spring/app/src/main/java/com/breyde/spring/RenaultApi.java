@@ -177,8 +177,8 @@ public final class RenaultApi {
     capture(out,"batteryCertificate",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/batteries-certificates?country=ES"));
     return out;
   }
-  private String chargeStartDate() { java.util.Calendar c=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")); c.add(java.util.Calendar.DAY_OF_YEAR,-90); return new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT).format(c.getTime()); }
-  private String chargeEndDate() { return new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT).format(new java.util.Date()); }
+  private String chargeStartDate() { java.util.Calendar c=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")); c.add(java.util.Calendar.DAY_OF_YEAR,-90); java.text.SimpleDateFormat f=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT); f.setTimeZone(java.util.TimeZone.getTimeZone("UTC")); return f.format(c.getTime()); }
+  private String chargeEndDate() { java.text.SimpleDateFormat f=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT); f.setTimeZone(java.util.TimeZone.getTimeZone("UTC")); return f.format(new java.util.Date()); }
   private interface JsonCall { JSONObject run() throws Exception; }
   private void capture(JSONObject out,String name,JsonCall call) {
     try { out.put(name,new JSONObject().put("available",true).put("response",call.run())); }
