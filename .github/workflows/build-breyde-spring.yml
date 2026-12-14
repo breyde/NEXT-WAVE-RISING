@@ -1,4 +1,5 @@
 name: Build BREYDE SPRING
+# Rebuild after dashboard Java compile fix
 on:
   workflow_dispatch:
   push:
