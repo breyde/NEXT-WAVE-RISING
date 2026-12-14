@@ -574,8 +574,8 @@ public class MainActivity extends Activity {
    String energy=findStringRecursive(a,"batteryEnergy","remainingEnergy","energyAvailable","batteryAvailableEnergy","batteryRemainingEnergy","availableEnergy");
    double energyKwh=Double.NaN;
    if(!energy.isEmpty()){try{energyKwh=Double.parseDouble(energy.replace(",", "."));}catch(Exception ignored){}}
-   if(Double.isNaN(energyKwh)&&level>=0)energyKwh=26.8*level/100.0;
-   final String energyDisplay=Double.isNaN(energyKwh)?"— kWh":String.format(java.util.Locale.ROOT,"%.1f kWh",energyKwh)+(energy.isEmpty()?" estimados":"");
+   // No estimar kWh a partir del porcentaje: mostrar solo energía devuelta por Dacia.
+   final String energyDisplay=Double.isNaN(energyKwh)?"No facilitada por Dacia":String.format(java.util.Locale.ROOT,"%.1f kWh",energyKwh);
    final String powerDisplay=power.isEmpty()?"No disponible en la respuesta Dacia":power+" kW";
    final String mileageDisplay=mileage.isEmpty()?"Kilometraje no devuelto por Dacia":formatMetric(mileage," km");
    final String plateDisplay=plate.isEmpty()?(getVehiclePlate().isEmpty()?"EDITAR PLACA":getVehiclePlate()):plate.toUpperCase(java.util.Locale.ROOT);
