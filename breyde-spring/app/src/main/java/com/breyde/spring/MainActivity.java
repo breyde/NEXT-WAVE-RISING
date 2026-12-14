@@ -645,6 +645,7 @@ public class MainActivity extends Activity {
    final String powerDisplay=power.isEmpty()?"No disponible en la respuesta Dacia":power+" kW";
    final String mileageDisplay=mileage.isEmpty()?"Kilometraje no devuelto por Dacia":formatMetric(mileage," km");
    final String plateDisplay=plate.isEmpty()?(getVehiclePlate().isEmpty()?"EDITAR PLACA":getVehiclePlate()):plate.toUpperCase(java.util.Locale.ROOT);
+   final String plateIdDisplay=plate.isEmpty()?(getVehiclePlate().isEmpty()?"Matrícula no configurada":getVehiclePlate()):plateDisplay;
    final String mileageCompact=mileage.isEmpty()?"—":formatMetric(mileage,"");
    final String energyCompact=Double.isNaN(energyKwh)?"—":String.format(java.util.Locale.ROOT,"%.1f",energyKwh);
    final String consumptionDisplay=consumption.isEmpty()?"—":consumption+(consumption.toLowerCase(java.util.Locale.ROOT).contains("kwh")?"":" kWh/100km");
@@ -660,7 +661,7 @@ public class MainActivity extends Activity {
     if(heroConsumption!=null)heroConsumption.setText(consumptionDisplay);
     if(heroGeneral!=null)heroGeneral.setText(api.isLinked()?"Conectado · "+(level>=0?level+"%":"En línea"):"Sin conexión");
     if(heroConnection!=null)heroConnection.setText(connectionDisplay);
-    if(batteryVehicleId!=null)batteryVehicleId.setText("ID: "+(plate.isEmpty()?(getVehiclePlate().isEmpty()?"Matrícula no configurada":getVehiclePlate()):plateDisplay));
+    if(batteryVehicleId!=null)batteryVehicleId.setText("ID: "+plateIdDisplay);
     if(batteryPlug!=null)batteryPlug.setText("Enchufe: "+(plug==0?"Desconectado":((plug==1||plug==3)?"Conectado":"No informado")));
     if(batteryFinish!=null&&remaining>0){java.util.Calendar endTime=java.util.Calendar.getInstance();endTime.add(java.util.Calendar.MINUTE,remaining);batteryFinish.setText("Fin estimado · "+String.format(java.util.Locale.getDefault(),"%02d:%02d",endTime.get(java.util.Calendar.HOUR_OF_DAY),endTime.get(java.util.Calendar.MINUTE)));}
     if(battery80!=null&&remaining>0&&level>=0&&level<100){int to80=Math.max(0,(int)Math.round(remaining*(80.0-level)/(100.0-level)));battery80.setText("ϟ  Estimado al 80%: ~"+(to80/60>0?(to80/60)+" h ":"")+ (to80%60)+" min");}
