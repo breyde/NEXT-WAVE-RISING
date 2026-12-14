@@ -50,7 +50,7 @@ public final class RenaultApi {
     if(in!=null){byte[] b=new byte[4096];int n;while((n=in.read(b))>0)out.write(b,0,n);}
     String raw=out.toString("UTF-8");x.disconnect();
     if(code>=400)throw new Exception("Dacia respondió HTTP "+code+": "+raw);
-    JSONObject j=new JSONObject(raw);int e=j.optInt("errorCode",0);
+    JSONObject j; String trimmed=raw==null?"":raw.trim(); if(trimmed.startsWith("[")){j=new JSONObject().put("data",new JSONArray(trimmed));}else{j=new JSONObject(trimmed);} int e=j.optInt("errorCode",0);
     if(e>0)throw new ApiError(e,j.optString("errorDetails"),j.optString("regToken"));return j;
   }
   private String form(String... a)throws Exception{StringBuilder b=new StringBuilder();for(int i=0;i<a.length;i+=2){if(b.length()>0)b.append("&");b.append(enc(a[i])).append("=").append(enc(a[i+1]));}return b.toString();}
