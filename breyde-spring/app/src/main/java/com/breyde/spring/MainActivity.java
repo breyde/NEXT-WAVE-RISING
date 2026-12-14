@@ -46,9 +46,10 @@ public class MainActivity extends Activity {
   getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);
   getWindow().getDecorView().setSystemUiVisibility(0);
   root=col();root.setPadding(dp(14),dp(7),dp(14),dp(8));root.setBackgroundColor(bg);root.setFitsSystemWindows(true);root.setOnApplyWindowInsetsListener((v,insets)->{int b=insets.getSystemWindowInsetBottom();v.setPadding(v.getPaddingLeft(),v.getPaddingTop(),v.getPaddingRight(),dp(8)+b);return insets;});setContentView(root);
-  LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);root.addView(header,new LinearLayout.LayoutParams(-1,dp(45)));
-  View headerSpacer=new View(this);header.addView(headerSpacer,new LinearLayout.LayoutParams(0,1,1));
-  linkState=text(api.isLinked()?"● CONECTADO":"○ SIN VINCULAR",10,api.isLinked()?green:muted,true);linkState.setGravity(Gravity.CENTER);linkState.setPadding(dp(10),dp(6),dp(10),dp(6));linkState.setBackground(solid(Color.rgb(25,65,53),22));header.addView(linkState);
+  LinearLayout header=row();header.setGravity(Gravity.CENTER_VERTICAL);root.addView(header,new LinearLayout.LayoutParams(-1,dp(54)));
+  LinearLayout brand=col();header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));brand.addView(text("DACIA SPRING",18,white,true));brand.addView(text("⚡  SPRING ELECTRIC",9,muted,true));
+  TextView romi=text("ROMI",11,Color.rgb(137,255,190),true);romi.setGravity(Gravity.CENTER);romi.setPadding(dp(14),dp(7),dp(14),dp(7));GradientDrawable romiBg=solid(Color.rgb(15,41,30),10);romiBg.setStroke(dp(1),Color.rgb(31,111,74));romi.setBackground(romiBg);header.addView(romi);
+  linkState=text(api.isLinked()?"● EN LÍNEA":"○ SIN VINCULAR",9,api.isLinked()?green:muted,true);linkState.setGravity(Gravity.CENTER);linkState.setPadding(dp(9),dp(5),dp(9),dp(5));linkState.setBackground(solid(Color.rgb(25,65,53),22));LinearLayout.LayoutParams lsp=new LinearLayout.LayoutParams(-2,-2);lsp.leftMargin=dp(7);header.addView(linkState,lsp);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
   LinearLayout content=col();content.setPadding(0,dp(5),0,dp(12));scroll.addView(content);
   LinearLayout hero=col();hero.setGravity(Gravity.CENTER);hero.setPadding(dp(10),dp(7),dp(10),dp(7));hero.setBackground(gradient(new int[]{Color.rgb(27,43,54),Color.rgb(12,19,28)},22));content.addView(hero,new LinearLayout.LayoutParams(-1,dp(316)));
@@ -56,7 +57,7 @@ public class MainActivity extends Activity {
   vehicleName=text(getVehicleDisplayName(),9,white,true);vehicleName.setGravity(Gravity.CENTER);vehicleName.setPadding(dp(7),dp(2),dp(7),dp(2));vehicleName.setBackground(solid(Color.rgb(17,29,39),4));vehicleName.setElevation(dp(5));FrameLayout.LayoutParams namePlateParams=new FrameLayout.LayoutParams(-2,dp(17),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);namePlateParams.bottomMargin=dp(27);carStage.addView(vehicleName,namePlateParams);vehicleName.setOnClickListener(v->editVehicleIdentity());
   LinearLayout quick=row();quick.setGravity(Gravity.CENTER);LinearLayout.LayoutParams quickParams=new LinearLayout.LayoutParams(-1,dp(58));quickParams.topMargin=dp(1);hero.addView(quick,quickParams);
   heroRange=text("—",12,white,true);heroRange.setSingleLine(true);heroRange.setMaxLines(1);heroRange.setEllipsize(android.text.TextUtils.TruncateAt.END);heroMileage=text("—",12,white,true);heroMileage.setSingleLine(true);heroMileage.setMaxLines(1);heroMileage.setEllipsize(android.text.TextUtils.TruncateAt.END);heroEnergy=text("—",12,white,true);heroEnergy.setSingleLine(true);heroEnergy.setMaxLines(1);heroEnergy.setEllipsize(android.text.TextUtils.TruncateAt.END);
-  quick.addView(metricCell("↯","KM",heroRange),new LinearLayout.LayoutParams(0,-2,1));quick.addView(metricCell("◉","KM",heroMileage),new LinearLayout.LayoutParams(0,-2,1));quick.addView(metricCell("▣","kWh",heroEnergy),new LinearLayout.LayoutParams(0,-2,1));
+  quick.addView(metricCell("↯","AUTONOMÍA",heroRange),new LinearLayout.LayoutParams(0,-2,1));quick.addView(metricCell("◉","KILOMETRAJE",heroMileage),new LinearLayout.LayoutParams(0,-2,1));quick.addView(metricCell("▣","ENERGÍA",heroEnergy),new LinearLayout.LayoutParams(0,-2,1));
   heroPlate=text(getVehiclePlate().isEmpty()?"EDITAR PLACA":getVehiclePlate(),11,Color.rgb(18,30,40),true);heroPlate.setGravity(Gravity.CENTER);heroPlate.setSingleLine(true);heroPlate.setPadding(dp(16),dp(3),dp(16),dp(3));GradientDrawable regPlate=new GradientDrawable();regPlate.setColor(Color.rgb(242,245,247));regPlate.setCornerRadius(dp(3));regPlate.setStroke(dp(1),Color.rgb(170,183,192));heroPlate.setBackground(regPlate);LinearLayout.LayoutParams regParams=new LinearLayout.LayoutParams(-2,dp(25));regParams.topMargin=dp(2);hero.addView(heroPlate,regParams);heroPlate.setOnClickListener(v->editVehiclePlate());
   status=text(api.isLinked()?"Conexión guardada en este dispositivo":"Vincula tu cuenta My Dacia",10,muted,false);status.setGravity(Gravity.CENTER);hero.addView(status);
   if(!api.isLinked()){TextView connect=text("VINCULAR MI DACIA  +",10,orange,true);hero.addView(connect);connect.setOnClickListener(v->loginDialog());}
@@ -66,12 +67,12 @@ public class MainActivity extends Activity {
   bh.addView(text("ESTADO DE CARGA",13,muted,true),new LinearLayout.LayoutParams(0,-2,1));
   TextView refresh=text("↻ ACTUALIZAR",10,orange,true);bh.addView(refresh);refresh.setOnClickListener(v->refreshVehicleData());
   LinearLayout bm=row();bm.setGravity(Gravity.CENTER_VERTICAL);battery.addView(bm);
-  FrameLayout ring=new FrameLayout(this);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(92),dp(92));rp.rightMargin=dp(13);bm.addView(ring,rp);
-  batteryProgress=new BatteryRing(this);ring.addView(batteryProgress,new FrameLayout.LayoutParams(dp(84),dp(84),Gravity.CENTER));
-  batteryGlyph=new BatteryGlyph(this);ring.addView(batteryGlyph,new FrameLayout.LayoutParams(dp(34),dp(44),Gravity.CENTER));
-  LinearLayout bi=col();bm.addView(bi,new LinearLayout.LayoutParams(0,-2,1));
-  batteryValue=text("— %",32,white,true);bi.addView(batteryValue);
-  batteryCharge=text("NO ESTÁ CARGANDO",11,orange,true);bi.addView(batteryCharge);
+  FrameLayout ring=new FrameLayout(this);LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(dp(112),dp(112));rp.rightMargin=dp(13);bm.addView(ring,rp);
+  batteryProgress=new BatteryRing(this);ring.addView(batteryProgress,new FrameLayout.LayoutParams(dp(106),dp(106),Gravity.CENTER));
+  batteryValue=text("—%",25,white,true);batteryValue.setGravity(Gravity.CENTER);ring.addView(batteryValue,new FrameLayout.LayoutParams(-1,-1));
+  LinearLayout bi=col();bi.setGravity(Gravity.CENTER_VERTICAL);bm.addView(bi,new LinearLayout.LayoutParams(0,-2,1));
+  batteryCharge=text("ESTADO PENDIENTE",11,orange,true);bi.addView(batteryCharge);
+  bi.addView(text("Estado del conector y tiempo estimado comunicados por Dacia.",10,muted,false));
   LinearLayout metrics=row();battery.addView(metrics);
   LinearLayout remaining=col();metrics.addView(remaining,new LinearLayout.LayoutParams(0,-2,1));remaining.addView(text("TIEMPO RESTANTE",9,muted,true));batteryTime=text("No disponible",12,white,true);remaining.addView(batteryTime);
   View div=new View(this);div.setBackgroundColor(Color.rgb(65,77,91));metrics.addView(div,new LinearLayout.LayoutParams(dp(1),dp(30)));
