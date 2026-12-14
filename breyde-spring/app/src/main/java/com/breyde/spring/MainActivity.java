@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
   LinearLayout stats=row();battery.addView(stats);
   LinearLayout statA=col();stats.addView(statA,new LinearLayout.LayoutParams(0,-2,1));statA.addView(text("▣  Nivel actual",11,muted,false));batteryStatLevel=text("—",12,white,true);statA.addView(batteryStatLevel);statA.addView(text("◷  Tiempo total (100%)",11,muted,false));batteryStatFull=text("—",12,white,true);statA.addView(batteryStatFull);
   LinearLayout statB=col();stats.addView(statB,new LinearLayout.LayoutParams(0,-2,1));statB.addView(text("⌁  Autonomía",11,muted,false));batteryStatRange=text("—",12,white,true);statB.addView(batteryStatRange);statB.addView(text("ϟ  Tiempo al 80%",11,muted,false));batteryStat80=text("—",12,white,true);statB.addView(batteryStat80);
-  batteryRange=null;
+  batteryRange=batteryStatRange;
   batteryUpdated=text(api.isLinked()?"Consultando datos reales de Dacia…":"Vincula el coche para consultar datos",10,muted,false);LinearLayout.LayoutParams updP=new LinearLayout.LayoutParams(-1,-2);updP.topMargin=dp(10);battery.addView(batteryUpdated);
   batteryVehicleId=text("ID: "+(getVehiclePlate().isEmpty()?"Matrícula no configurada":getVehiclePlate()),10,muted,false);batteryVehicleId.setGravity(Gravity.RIGHT);batteryVehicleId.setOnClickListener(v->editVehiclePlate());battery.addView(batteryVehicleId);
   batteryDetails=col();batteryDetails.setPadding(0,dp(6),0,dp(2));battery.addView(batteryDetails);batterySoh=text("SALUD DE BATERÍA · SOH: "+getDataActSoh(),10,muted,false);battery.addView(batterySoh);
