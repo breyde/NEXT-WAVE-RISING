@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
  private boolean refreshing=false;
  private int currentTab=0;
  private TextView vehicleRawData;
+ private LinearLayout batteryDetails;
  private LinearLayout vehicleMetrics;
  private TextView heroRange,heroMileage,heroEnergy,heroPlate;
  private boolean vehicleLoading=false;
@@ -75,7 +76,7 @@ public class MainActivity extends Activity {
   LinearLayout remaining=col();metrics.addView(remaining,new LinearLayout.LayoutParams(0,-2,1));remaining.addView(text("TIEMPO RESTANTE",9,muted,true));batteryTime=text("No disponible",12,white,true);remaining.addView(batteryTime);
   View div=new View(this);div.setBackgroundColor(Color.rgb(65,77,91));metrics.addView(div,new LinearLayout.LayoutParams(dp(1),dp(30)));
   LinearLayout range=col();LinearLayout.LayoutParams rg=new LinearLayout.LayoutParams(0,-2,1);rg.leftMargin=dp(12);metrics.addView(range,rg);range.addView(text("RANGO ESTIMADO",9,muted,true));batteryRange=text("— km",12,white,true);range.addView(batteryRange);
-  batteryUpdated=text(api.isLinked()?"Consultando Dacia…":"Vincula el coche para consultar datos",9,muted,false);battery.addView(batteryUpdated);batterySoh=text("SALUD DE BATERÍA · SOH: "+getDataActSoh(),10,muted,false);battery.addView(batterySoh);
+  batteryUpdated=text(api.isLinked()?"Consultando Dacia…":"Vincula el coche para consultar datos",9,muted,false);battery.addView(batteryUpdated);batteryDetails=col();batteryDetails.setPadding(0,dp(6),0,dp(2));battery.addView(batteryDetails);batterySoh=text("SALUD DE BATERÍA · SOH: "+getDataActSoh(),10,muted,false);battery.addView(batterySoh);
   gapIn(content,8);
   LinearLayout climate=card();climate.setPadding(dp(13),dp(9),dp(13),dp(9));content.addView(climate);
   LinearLayout ch=row();ch.setGravity(Gravity.CENTER_VERTICAL);climate.addView(ch);
@@ -544,6 +545,7 @@ public class MainActivity extends Activity {
    String power=findStringRecursive(a,"chargingInstantaneousPower","instantaneousPower","chargingPower","chargePower","powerKw","chargingPowerKw");
    String mileage=findStringRecursive(cockpitAttrs,"totalMileage","mileage","odometer","totalMileageKm","mileageValue","mileageInKm");
    if(mileage.isEmpty())mileage=findValueByKeyContains(api.cockpitStatus(),"mileage","odometer");
+   if(!mileage.matches("[0-9]+([.,][0-9]+)?"))mileage="";
    String plate=findStringRecursive(details,"registrationNumber","licensePlate","plateNumber","registration","licensePlateNumber","vehicleRegistration");
    if(plate.isEmpty())plate=findValueByKeyContains(details,"registration","licenseplate");
    String energy=findStringRecursive(a,"batteryEnergy","remainingEnergy","energyAvailable","batteryAvailableEnergy","batteryRemainingEnergy","availableEnergy");
@@ -560,7 +562,7 @@ public class MainActivity extends Activity {
    final boolean chargingNow=(plug==1||plug==3)&&charging==1.0;
    final String tech="Cable: "+(plug==0?"Desconectado":(plug==1||plug==3?"Conectado":"No informado"))+" · Potencia instantánea: "+powerDisplay+"\nVoltaje: "+(volts.isEmpty()?"No facilitado":volts+" V")+" · Temperatura: "+(temp.isEmpty()?"No facilitada":temp);
    runOnUiThread(()->{
-    if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible en Dacia");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Tiempo no facilitado por Dacia":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));if(batteryTechnical!=null)batteryTechnical.setText(tech);}
+    if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible en Dacia");batteryTime.setText(chargingNow&&remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Tiempo no facilitado por Dacia":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));if(batteryTechnical!=null)batteryTechnical.setText(tech);if(batteryDetails!=null){batteryDetails.removeAllViews();appendBatteryFields(batteryDetails,a,0);}}
     if(heroRange!=null)heroRange.setText(range>=0?formatMetric(String.valueOf(range),""):"—");
     if(heroMileage!=null)heroMileage.setText(mileageCompact);
     if(heroEnergy!=null)heroEnergy.setText(energyCompact);
@@ -569,6 +571,43 @@ public class MainActivity extends Activity {
     refreshing=false;
    });
   }catch(Exception e){runOnUiThread(()->{if(batteryUpdated!=null)batteryUpdated.setText("No se pudieron consultar los datos: "+(e.getMessage()==null?"error de conexión":e.getMessage()));refreshing=false;});}});
+ }
+ private void appendBatteryFields(LinearLayout target,Object node,int depth){
+  if(node==null||depth>5||target.getChildCount()>=12)return;
+  if(node instanceof JSONObject){
+   JSONObject obj=(JSONObject)node;java.util.Iterator<String> it=obj.keys();
+   while(it.hasNext()&&target.getChildCount()<12){
+    String key=it.next();Object value=obj.opt(key);
+    if(value==null||JSONObject.NULL.equals(value))continue;
+    if(value instanceof JSONObject||value instanceof JSONArray){appendBatteryFields(target,value,depth+1);continue;}
+    String raw=String.valueOf(value).trim();if(raw.isEmpty()||raw.equals("-1"))continue;
+    String label=humanBatteryLabel(key);String shown=raw;
+    if(key.toLowerCase(java.util.Locale.ROOT).contains("timestamp")||key.toLowerCase(java.util.Locale.ROOT).contains("date"))shown=raw.replace("T"," ").replace("Z"," UTC");
+    if(key.toLowerCase(java.util.Locale.ROOT).contains("autonomy")||key.toLowerCase(java.util.Locale.ROOT).contains("range"))shown=raw+" km";
+    else if(key.toLowerCase(java.util.Locale.ROOT).contains("power"))shown=raw+" kW";
+    else if(key.toLowerCase(java.util.Locale.ROOT).contains("voltage"))shown=raw+" V";
+    else if(key.toLowerCase(java.util.Locale.ROOT).contains("temperature"))shown=raw+" °C";
+    LinearLayout line=row();line.setGravity(Gravity.CENTER_VERTICAL);line.setPadding(0,dp(3),0,dp(3));target.addView(line,new LinearLayout.LayoutParams(-1,-2));
+    TextView l=text(label,10,muted,false);line.addView(l,new LinearLayout.LayoutParams(0,-2,1));
+    TextView v=text(shown,11,white,true);v.setGravity(Gravity.RIGHT);line.addView(v);
+    View separator=new View(this);separator.setBackgroundColor(Color.rgb(42,54,67));target.addView(separator,new LinearLayout.LayoutParams(-1,dp(1)));
+   }
+  }else if(node instanceof JSONArray){JSONArray ar=(JSONArray)node;for(int i=0;i<ar.length()&&target.getChildCount()<12;i++)appendBatteryFields(target,ar.opt(i),depth+1);}
+ }
+ private String humanBatteryLabel(String key){
+  String k=key.toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-","");
+  if(k.contains("batterylevel")||k.equals("soc")||k.contains("stateofcharge"))return "Nivel de batería";
+  if(k.contains("autonomy")||k.contains("range"))return "Autonomía";
+  if(k.contains("chargingremaining")||k.contains("remainingtime")||k.contains("timetofull"))return "Tiempo restante";
+  if(k.contains("plugstatus"))return "Conexión del enchufe";
+  if(k.contains("chargingstatus"))return "Estado de carga";
+  if(k.contains("instantaneouspower")||k.contains("chargingpower"))return "Potencia de carga";
+  if(k.contains("voltage"))return "Voltaje";
+  if(k.contains("temperature"))return "Temperatura";
+  if(k.contains("timestamp")||k.contains("lastupdate"))return "Última lectura";
+  if(k.contains("energy"))return "Energía disponible";
+  String out=key.replaceAll("([a-z])([A-Z])","$1 $2").replace("_"," ");
+  return out.substring(0,1).toUpperCase(java.util.Locale.ROOT)+out.substring(1);
  }
  private String findStringRecursive(Object node,String... keys){
   if(node==null)return "";java.util.HashSet<String> wanted=new java.util.HashSet<>();for(String k:keys)wanted.add(k.toLowerCase(java.util.Locale.ROOT).replace("_","").replace("-",""));
