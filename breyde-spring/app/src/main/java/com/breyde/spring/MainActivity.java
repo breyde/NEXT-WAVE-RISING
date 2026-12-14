@@ -4,6 +4,7 @@ import android.app.*;
 import android.os.*;
 import android.content.*;
 import android.graphics.Color;
+import android.graphics.Canvas;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
@@ -65,7 +66,7 @@ public class MainActivity extends Activity {
   vehiclePhotoParams.topMargin=dp(104);vehicleFrame.addView(vehiclePhoto,vehiclePhotoParams);loadCarImage(vehiclePhoto);
   LinearLayout.LayoutParams vehicleFrameParams=new LinearLayout.LayoutParams(-1,(int)(getResources().getDisplayMetrics().widthPixels*.94f));content.addView(vehicleFrame,vehicleFrameParams);
   gapIn(content,8);
-  chargePanel=new ReferencePanelView(this,true);
+  chargePanel=new ReferencePanelView(this,true);chargePanel.setOnClickListener(v->refreshVehicleData());
   LinearLayout.LayoutParams chargePanelParams=new LinearLayout.LayoutParams(-1,(int)(getResources().getDisplayMetrics().widthPixels*.60f));content.addView(chargePanel,chargePanelParams);
   batteryValue=text("—",1,white,false);batteryProgress=new BatteryRing(this);batteryRange=text("—",1,white,false);batteryCharge=text("—",1,white,false);batteryTime=text("—",1,white,false);
   batteryUpdated=text("Consultando datos reales de Dacia…",1,muted,false);batteryPlug=text("—",1,muted,false);batteryFinish=text("—",1,muted,false);battery80=text("—",1,white,false);
