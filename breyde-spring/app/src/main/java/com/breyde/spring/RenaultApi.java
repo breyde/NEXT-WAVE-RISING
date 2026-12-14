@@ -152,7 +152,7 @@ public final class RenaultApi {
     post(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/actions/hvac-start?country=ES",body);
     return "Orden de climatización enviada a Dacia a "+temperature+" °C.";
   }
-  public String hvacStop()throws Exception{
+  public JSONObject hvacStatus()throws Exception{ensure();return get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/hvac-status?country=ES");}\n  public String hvacStop()throws Exception{
     ensure();JSONObject attrs=new JSONObject().put("action","stop");
     JSONObject body=new JSONObject().put("data",new JSONObject().put("type","HvacStop").put("attributes",attrs));
     post(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/actions/hvac-stop?country=ES",body);
