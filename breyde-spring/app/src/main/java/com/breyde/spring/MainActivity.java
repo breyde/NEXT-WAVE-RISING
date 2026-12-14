@@ -533,7 +533,7 @@ public class MainActivity extends Activity {
   if(batteryUpdated!=null)batteryUpdated.setText("Consultando datos reales de Dacia…");
   io.execute(()->{try{
    JSONObject response=api.batteryStatus();
-   JSONObject a=nestedAttributes(response);if(a==null)a=response;
+   JSONObject a=nestedAttributes(response);if(a==null)a=response;final JSONObject batterySnapshot=a;
    JSONObject cockpitAttrs=null,details=null;
    try{cockpitAttrs=nestedAttributes(api.cockpitStatus());}catch(Exception ignored){}
    try{details=api.vehicleDetails();}catch(Exception ignored){}
@@ -563,7 +563,7 @@ public class MainActivity extends Activity {
    final boolean chargingNow=(plug==1||plug==3)&&charging==1.0;
    final String tech="Cable: "+(plug==0?"Desconectado":(plug==1||plug==3?"Conectado":"No informado"))+" · Potencia instantánea: "+powerDisplay+"\nVoltaje: "+(volts.isEmpty()?"No facilitado":volts+" V")+" · Temperatura: "+(temp.isEmpty()?"No facilitada":temp);
    runOnUiThread(()->{
-    if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible en Dacia");batteryTime.setText(remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Tiempo no facilitado por Dacia":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));if(batteryTechnical!=null)batteryTechnical.setText(tech);if(batteryDetails!=null){batteryDetails.removeAllViews();appendBatteryFields(batteryDetails,a,0);}}
+    if(batteryValue!=null){batteryValue.setText(level>=0?level+"%":"—");batteryProgress.setLevel(level);if(batteryGlyph!=null)batteryGlyph.setLevel(level);batteryCharge.setText(state);batteryRange.setText(range>=0?range+" km":"No disponible en Dacia");batteryTime.setText(remaining>0?(remaining/60)+" h "+(remaining%60)+" min":(chargingNow?"Tiempo no facilitado por Dacia":"—"));batteryUpdated.setText(stamp.isEmpty()?"Datos consultados directamente a Dacia":"Actualizado: "+stamp.replace("T"," ").replace("Z"," UTC"));if(batteryTechnical!=null)batteryTechnical.setText(tech);if(batteryDetails!=null){batteryDetails.removeAllViews();appendBatteryFields(batteryDetails,batterySnapshot,0);}}
     if(heroRange!=null)heroRange.setText(range>=0?formatMetric(String.valueOf(range),""):"—");
     if(heroMileage!=null)heroMileage.setText(mileageCompact);
     if(heroEnergy!=null)heroEnergy.setText(energyCompact);
