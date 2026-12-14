@@ -36,6 +36,7 @@ public final class RenaultApi {
     .putString("gigyaToken",gigyaToken).putString("model",model).apply();}catch(Exception ignored){}}
   public boolean isLinked(){return !account.isEmpty()&&!vin.isEmpty()&&!gigyaToken.isEmpty();}
   public String vehicle(){return model+(vin.isEmpty()?"":" · "+mask(vin));}
+  public String vehicleId(){return vin;}
   private static String enc(String s)throws Exception{return URLEncoder.encode(s,"UTF-8");}
   private JSONObject req(String method,String url,String body,boolean form)throws Exception{
     HttpURLConnection x=(HttpURLConnection)new URL(url).openConnection();
