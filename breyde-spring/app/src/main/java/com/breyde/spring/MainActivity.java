@@ -105,9 +105,11 @@ public class MainActivity extends Activity {
   if(api.isLinked())refreshVehicleData();
  }
  private void addNav(){
-  LinearLayout nav=row();nav.setGravity(Gravity.CENTER);nav.setBackground(solid(Color.rgb(17,25,35),14));LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,dp(58));np.topMargin=dp(5);root.addView(nav,np);nav.setElevation(dp(8));
-  String[] icons={"⌂","🔋","❄","🚘","📍","☷","♙","▤","✦"};String[] names={"INICIO","BATERÍA","CLIMA","COCHE","MAPA","HIST.","CUENTA","CONTR.","DATOS"};int[] tabs={0,1,2,3,7,6,5,8,9};
-  for(int i=0;i<tabs.length;i++){final int ix=tabs[i];LinearLayout cell=col();cell.setGravity(Gravity.CENTER);nav.addView(cell,new LinearLayout.LayoutParams(0,-1,1));TextView ico=text(icons[i],19,ix==currentTab?orange:muted,true);ico.setGravity(Gravity.CENTER);cell.addView(ico);TextView label=text(names[i],9,ix==currentTab?orange:muted,true);label.setGravity(Gravity.CENTER);cell.addView(label);cell.setOnClickListener(v->{currentTab=ix;render();});}
+  HorizontalScrollView navScroll=new HorizontalScrollView(this);navScroll.setHorizontalScrollBarEnabled(false);navScroll.setFillViewport(false);navScroll.setBackground(solid(Color.rgb(17,25,35),14));LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(-1,dp(58));np.topMargin=dp(5);root.addView(navScroll,np);navScroll.setElevation(dp(8));
+  LinearLayout nav=row();nav.setGravity(Gravity.CENTER_VERTICAL);navScroll.addView(nav,new HorizontalScrollView.LayoutParams(-2,-1));
+  String[] icons={"⌂","🔋","❄","🚘","📍","☷","♙","▤","✦","🚗"};String[] names={"INICIO","BATERÍA","CLIMA","COCHE","MAPA","HIST.","CUENTA","CONTR.","DATOS","MI DACIA"};int[] tabs={0,1,2,3,7,6,5,8,9,10};
+  for(int i=0;i<tabs.length;i++){final int ix=tabs[i];LinearLayout cell=col();cell.setGravity(Gravity.CENTER);nav.addView(cell,new LinearLayout.LayoutParams(dp(72),-1));TextView ico=text(icons[i],19,ix==currentTab?orange:muted,true);ico.setGravity(Gravity.CENTER);cell.addView(ico);TextView label=text(names[i],8,ix==currentTab?orange:muted,true);label.setGravity(Gravity.CENTER);cell.addView(label);cell.setOnClickListener(v->{currentTab=ix;render();});}
+  if(currentTab==10)navScroll.post(()->navScroll.fullScroll(View.FOCUS_RIGHT));
  }
  private void renderSection(){
   getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);getWindow().getDecorView().setSystemUiVisibility(0);
@@ -116,7 +118,7 @@ public class MainActivity extends Activity {
   LinearLayout titles=col();head.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
   titles.addView(text("BREYDE SPRING",10,orange,true));
    titles.addView(text("VERSIÓN "+BuildConfig.VERSION_NAME+" · COMPILACIÓN "+BuildConfig.VERSION_CODE,9,muted,true));
-  String[] pageNames={"INICIO","BATERÍA Y CARGA","CLIMATIZACIÓN","VEHÍCULO","MEDIA NAV","CUENTA","HISTORIAL","MAPA","CONTRATOS Y GARANTÍAS","DATOS Y SERVICIOS"};
+  String[] pageNames={"INICIO","BATERÍA Y CARGA","CLIMATIZACIÓN","VEHÍCULO","MEDIA NAV","CUENTA","HISTORIAL","MAPA","CONTRATOS Y GARANTÍAS","DATOS Y SERVICIOS","MI DACIA"};
   titles.addView(text(pageNames[currentTab],21,white,true));
   TextView state=text(api.isLinked()?"● CONECTADO":"○ SIN VINCULAR",9,api.isLinked()?green:muted,true);head.addView(state);
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(false);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -130,6 +132,7 @@ public class MainActivity extends Activity {
   else if(currentTab==7)mapPage(body);
   else if(currentTab==8)contractsPage(body);
   else if(currentTab==9)dataServicesPage(body);
+  else if(currentTab==10)myDaciaPage(body);
   addNav();
  }
  private static class ChargeEvent { boolean[] days={false,true,true,true,true,true,false}; int hour=1,minute=0; boolean start=true; }
@@ -322,6 +325,54 @@ public class MainActivity extends Activity {
    String value=String.valueOf(node);if(value.length()>140)value=value.substring(0,137)+"…";
    out.add(path+"  =  "+value);
   }
+ }
+ private void myDaciaPage(LinearLayout body){
+  sectionCard(body,"MI DACIA","Tu área de cliente dentro de BREYDE SPRING · información consultada directamente a Renault.");
+  LinearLayout intro=card();body.addView(intro);
+  intro.addView(text("🚗 ÁREA PERSONAL DACIA",15,orange,true));
+  intro.addView(text(api.isLinked()?api.vehicle():"Cuenta My Dacia pendiente de vincular",12,white,true));
+  intro.addView(text("Contratos, garantías, mantenimiento y documentación que los servicios conectados permitan consultar para tu cuenta y VIN.",10,muted,false));
+  if(!api.isLinked()){
+   Button link=primary("VINCULAR CUENTA MY DACIA");body.addView(link);link.setOnClickListener(v->loginDialog());
+   body.addView(infoCard("Acceso protegido","Los datos personales solo se consultan después de vincular tu propia cuenta My Dacia. No se muestran datos de ejemplo."));
+   return;
+  }
+  LinearLayout panel=card();body.addView(panel);
+  TextView state=text("Listo para consultar los datos disponibles en Renault.",10,muted,false);panel.addView(state);
+  Button refresh=primary("↻ ACTUALIZAR MI DACIA");panel.addView(refresh);
+  LinearLayout results=col();panel.addView(results);
+  refresh.setOnClickListener(v->loadMyDacia(state,results,refresh));
+  loadMyDacia(state,results,refresh);
+  sectionCard(body,"DOCUMENTOS Y GESTIONES","Disponibilidad según los servicios autorizados de tu cuenta.");
+  body.addView(infoCard("🧾 Facturas y recibos","La API de vehículo integrada actualmente no proporciona una consulta de facturas verificable. No se generan ni simulan documentos."));
+  body.addView(infoCard("🗓 Citas de taller","La API de vehículo integrada actualmente no confirma citas ni permite consultar la agenda del concesionario. Compruébalas en el área oficial My Dacia."));
+  Button official=secondary("ABRIR ÁREA OFICIAL DACIA");body.addView(official);official.setOnClickListener(v->openUrl("https://www.dacia.es/"));
+  body.addView(infoCard("Privacidad y exactitud","Cada bloque indica si Renault ha respondido o si el servicio no está disponible. Los datos no recibidos no se sustituyen por valores inventados."));
+ }
+ private void loadMyDacia(TextView state,LinearLayout results,Button button){
+  if(!api.isLinked()){state.setText("Vincula primero tu cuenta My Dacia.");return;}
+  state.setText("Consultando Renault…");results.removeAllViews();button.setEnabled(false);button.setText("CONSULTANDO…");
+  io.execute(()->{
+   try{
+    JSONObject snap=api.vehicleSnapshot();
+    runOnUiThread(()->{
+     results.removeAllViews();
+     sectionCard(results,"CONTRATOS Y GARANTÍAS","Coberturas y servicios asociados que Renault devuelve para este vehículo.");
+     addSnapshotBlock(results,snap,"contracts","📄","CONTRATOS DACIA","Contratos conectados, garantía y mantenimiento contratado.");
+     sectionCard(results,"MANTENIMIENTO Y REVISIONES","Registros disponibles en los servicios Renault.");
+     addSnapshotBlock(results,snap,"maintenanceHistory","🧰","HISTORIAL DE INTERVENCIONES","Operaciones de mantenimiento registradas.");
+     addSnapshotBlock(results,snap,"upcomingMaintenance","🗓","PRÓXIMAS REVISIONES","Próximas operaciones si están registradas.");
+     addSnapshotBlock(results,snap,"maintenanceBooklet","📘","LIBRO DIGITAL DE MANTENIMIENTO","Libro digital si está habilitado para la cuenta.");
+     sectionCard(results,"BATERÍA Y CERTIFICADOS","Documentación técnica que el servicio permita recuperar.");
+     addSnapshotBlock(results,snap,"batteryCertificate","🔋","CERTIFICADO DE BATERÍA","Certificado disponible para este VIN, si Renault lo facilita.");
+     state.setText("Consulta completada · "+java.text.DateFormat.getDateTimeInstance().format(new java.util.Date())+" · respuestas reales de Renault.");
+     button.setEnabled(true);button.setText("↻ ACTUALIZAR MI DACIA");
+    });
+   }catch(Exception e){
+    String error=e.getMessage()==null?"Error de consulta":e.getMessage();
+    runOnUiThread(()->{state.setText("No se pudo consultar My Dacia: "+error);button.setEnabled(true);button.setText("↻ REINTENTAR");});
+   }
+  });
  }
  private void contractsPage(LinearLayout body){
   sectionCard(body,"MIS CONTRATOS DACIA","Consulta online de contratos, garantías y servicios asociados a tu Spring.");
