@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
   LinearLayout statB=col();stats.addView(statB,new LinearLayout.LayoutParams(0,-2,1));statB.addView(text("Tiempo total (100%)",12,muted,false));statB.addView(text("Tiempo al 80%",12,muted,false));
   batteryRange=text("— km",14,white,true);battery.addView(batteryRange);
   batteryUpdated=text(api.isLinked()?"Consultando datos reales de Dacia…":"Vincula el coche para consultar datos",10,muted,false);LinearLayout.LayoutParams updP=new LinearLayout.LayoutParams(-1,-2);updP.topMargin=dp(10);battery.addView(batteryUpdated);
-  batteryVehicleId=text("ID: "+api.getVinForDisplay(),10,muted,false);battery.addView(batteryVehicleId);
+  batteryVehicleId=text("ID: "+api.vehicleId(),10,muted,false);battery.addView(batteryVehicleId);
   batteryDetails=col();batteryDetails.setPadding(0,dp(6),0,dp(2));battery.addView(batteryDetails);batterySoh=text("SALUD DE BATERÍA · SOH: "+getDataActSoh(),10,muted,false);battery.addView(batterySoh);
   gapIn(content,8);
   LinearLayout climate=card();climate.setPadding(dp(13),dp(9),dp(13),dp(9));content.addView(climate);
@@ -635,6 +635,8 @@ public class MainActivity extends Activity {
    String plate=findStringRecursive(details,"registrationNumber","licensePlate","plateNumber","registration","licensePlateNumber","vehicleRegistration");
    if(plate.isEmpty())plate=findValueByKeyContains(details,"registration","licenseplate");
    String energy=findStringRecursive(a,"batteryEnergy","remainingEnergy","energyAvailable","batteryAvailableEnergy","batteryRemainingEnergy","availableEnergy");
+   String consumption=findStringRecursive(a,"averageConsumption","averageEnergyConsumption","consumption","energyConsumption","averageConsumptionKwhPer100Km");
+   String connectionSpeed=findStringRecursive(a,"connectionSpeed","networkSpeed","downloadSpeed","linkSpeedMbps");
    double energyKwh=Double.NaN;
    if(!energy.isEmpty()){try{energyKwh=Double.parseDouble(energy.replace(",", "."));}catch(Exception ignored){}}
    // No estimar kWh a partir del porcentaje: mostrar solo energía devuelta por Dacia.
@@ -644,6 +646,8 @@ public class MainActivity extends Activity {
    final String plateDisplay=plate.isEmpty()?(getVehiclePlate().isEmpty()?"EDITAR PLACA":getVehiclePlate()):plate.toUpperCase(java.util.Locale.ROOT);
    final String mileageCompact=mileage.isEmpty()?"—":formatMetric(mileage,"");
    final String energyCompact=Double.isNaN(energyKwh)?"—":String.format(java.util.Locale.ROOT,"%.1f",energyKwh);
+   final String consumptionDisplay=consumption.isEmpty()?"—":consumption+(consumption.toLowerCase(java.util.Locale.ROOT).contains("kwh")?"":" kWh/100km");
+   final String connectionDisplay=connectionSpeed.isEmpty()?"Conexión: guardada · En línea":"Conexión: "+connectionSpeed+" Mbps · En línea";
    final String state=charging==3.0?"CONECTADO · 🕒 CARGA PROGRAMADA":(plug==0?"DESCONECTADO":((plug==1||plug==3)?(charging==1.0?"CONECTADO · ⚡ CARGANDO":(charging==0.0?"CONECTADO · SIN CARGA":(charging==-1.0?"CONECTADO · ERROR DE CARGA":"CONECTADO"))):(charging==1.0?"CONECTADO · ⚡ CARGANDO":(charging==0.0?"CONECTADO · SIN CARGA":"CONECTOR NO INFORMADO"))));
    final boolean chargingNow=(plug==1||plug==3)&&charging==1.0;
    final String tech="Cable: "+(plug==0?"Desconectado":(plug==1||plug==3?"Conectado":"No informado"))+" · Potencia instantánea: "+powerDisplay+"\nVoltaje: "+(volts.isEmpty()?"No facilitado":volts+" V")+" · Temperatura: "+(temp.isEmpty()?"No facilitada":temp);
@@ -652,6 +656,12 @@ public class MainActivity extends Activity {
     if(heroRange!=null)heroRange.setText(range>=0?formatMetric(String.valueOf(range),""):"—");
     if(heroMileage!=null)heroMileage.setText(mileageCompact);
     if(heroEnergy!=null)heroEnergy.setText(energyCompact);
+    if(heroConsumption!=null)heroConsumption.setText(consumptionDisplay);
+    if(heroGeneral!=null)heroGeneral.setText(api.isLinked()?"Conectado · "+(level>=0?level+"%":"En línea"):"Sin conexión");
+    if(heroConnection!=null)heroConnection.setText(connectionDisplay);
+    if(batteryPlug!=null)batteryPlug.setText("Enchufe: "+(plug==0?"Desconectado":((plug==1||plug==3)?"Conectado":"No informado")));
+    if(batteryFinish!=null&&remaining>0){java.util.Calendar endTime=java.util.Calendar.getInstance();endTime.add(java.util.Calendar.MINUTE,remaining);batteryFinish.setText("Fin estimado · "+String.format(java.util.Locale.getDefault(),"%02d:%02d",endTime.get(java.util.Calendar.HOUR_OF_DAY),endTime.get(java.util.Calendar.MINUTE)));}
+    if(battery80!=null&&remaining>0&&level>=0&&level<100){int to80=Math.max(0,(int)Math.round(remaining*(80.0-level)/(100.0-level)));battery80.setText("ϟ  Estimado al 80%: ~"+(to80/60>0?(to80/60)+" h ":"")+ (to80%60)+" min");}
     if(heroPlate!=null)heroPlate.setText(plateDisplay);
     if(batterySoh!=null&&batterySoh.getText().toString().isEmpty())batterySoh.setText("SOH · "+getDataActSoh());
     refreshing=false;
