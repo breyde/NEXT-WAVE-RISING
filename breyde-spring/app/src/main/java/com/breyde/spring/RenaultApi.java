@@ -115,7 +115,7 @@ public final class RenaultApi {
   }
   public JSONObject cockpitStatus()throws Exception{
     ensure();
-    return get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v2/cars/"+enc(vin)+"/cockpit?country=ES");
+    return get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/cockpit?country=ES");
   }
   public JSONObject vehicleDetails()throws Exception{
     ensure();
@@ -166,7 +166,7 @@ public final class RenaultApi {
     capture(out,"hvacStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/hvac-status?country=ES"));
     capture(out,"charges",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/charges?country=ES&start="+enc(chargeStartDate())));
     capture(out,"chargeHistory",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/charge-history?country=ES"));
-    capture(out,"cockpit",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v2/cars/"+enc(vin)+"/cockpit?country=ES"));
+    capture(out,"cockpit",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/cockpit?country=ES"));
     capture(out,"location",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/location?country=ES"));
     capture(out,"lockStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/lock-status?country=ES"));
     capture(out,"tyrePressure",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/pressure?country=ES"));
