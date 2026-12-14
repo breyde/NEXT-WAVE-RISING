@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 public final class RenaultApi {
   private static final String G="https://accounts.eu1.gigya.com";
   private static final String K="https://api-wired-prod-1-euw1.wrd-aws.com";
+  private static final String M="https://apis.renault.com";
   private static final String GA="3_VgdkgtIRH3AdHvJm-cjV2ug2EFE0lxt0IJzMC4MFqZjFpn_GYFXVdNZ19L7wZX0N";
   private static final String KA="YjkKtHmGfaceeuExUDKGxrLZGGvtVS0J";
   private final Context c;
@@ -40,6 +41,7 @@ public final class RenaultApi {
     HttpURLConnection x=(HttpURLConnection)new URL(url).openConnection();
     x.setRequestMethod(method);x.setConnectTimeout(18000);x.setReadTimeout(22000);
     if(url.startsWith(K)){x.setRequestProperty("apikey",KA);if(!jwt.isEmpty())x.setRequestProperty("x-gigya-id_token",jwt);x.setRequestProperty("Content-type","application/vnd.api+json");}
+    else if(url.startsWith(M)){x.setRequestProperty("apikey",KA);if(!jwt.isEmpty())x.setRequestProperty("x-gigya-id_token",jwt);x.setRequestProperty("Content-Type","application/json");}
     else if(form)x.setRequestProperty("Content-Type","application/x-www-form-urlencoded");
     if(!gmid.isEmpty())x.setRequestProperty("Cookie","gmid="+gmid+(ucid.isEmpty()?"":"; ucid="+ucid));
     if(body!=null){x.setDoOutput(true);try(OutputStream os=x.getOutputStream()){os.write(body.getBytes(StandardCharsets.UTF_8));}}
@@ -50,7 +52,7 @@ public final class RenaultApi {
     if(in!=null){byte[] b=new byte[4096];int n;while((n=in.read(b))>0)out.write(b,0,n);}
     String raw=out.toString("UTF-8");x.disconnect();
     if(code>=400)throw new Exception("Dacia respondió HTTP "+code+": "+raw);
-    JSONObject j; String trimmed=raw==null?"":raw.trim(); if(trimmed.startsWith("[")){j=new JSONObject().put("data",new JSONArray(trimmed));}else{j=new JSONObject(trimmed);} int e=j.optInt("errorCode",0);
+    JSONObject j; String trimmed=raw==null?"":raw.trim(); if(trimmed.isEmpty()){j=new JSONObject();}else if(trimmed.startsWith("[")){j=new JSONObject().put("data",new JSONArray(trimmed));}else{j=new JSONObject(trimmed);} int e=j.optInt("errorCode",0);
     if(e>0)throw new ApiError(e,j.optString("errorDetails"),j.optString("regToken"));return j;
   }
   private String form(String... a)throws Exception{StringBuilder b=new StringBuilder();for(int i=0;i<a.length;i+=2){if(b.length()>0)b.append("&");b.append(enc(a[i])).append("=").append(enc(a[i+1]));}return b.toString();}
@@ -157,11 +159,48 @@ public final class RenaultApi {
     return "Orden para detener la climatización enviada a Dacia.";
   }
 
+  // Consultas de solo lectura del gateway myr observado en la aplicación oficial My Dacia.
+  // Su disponibilidad depende del modelo, país y contratos; no se fuerza ninguna autorización.
+  public JSONObject myrSnapshot() throws Exception {
+    ensure();
+    JSONObject out=new JSONObject();
+    String base="/myr/api/v1/accounts/"+enc(account)+"/vehicles/"+enc(vin);
+    capture(out,"myrDashboard",()->get(M,base+"/dashboard?country=ES&type=HEV&paired=true"));
+    capture(out,"myrConnectedVehicles",()->get(M,"/myr/api/v1/accounts/"+enc(account)+"/connected-vehicles?vin="+enc(vin)+"&country=ES"));
+    capture(out,"myrRemotes",()->get(M,base+"/remotes?country=ES"));
+    capture(out,"myrStateRequest",()->{
+      JSONObject details=vehicleDetails();
+      String delivery=findScalar(details,"deliveryDate","inServiceDate","firstRegistrationDate","registrationDate","registrationDateTime");
+      if(delivery.length()>=10)delivery=delivery.substring(0,10);
+      if(!delivery.matches("\\\\d{4}-\\\\d{2}-\\\\d{2}"))throw new Exception("Dacia no ha facilitado la fecha de puesta en servicio; no se envía /state sin ese dato.");
+      JSONArray ids=new JSONArray().put(202).put(345).put(831).put(820).put(204);
+      JSONObject body=new JSONObject().put("uidveh",ids).put("deliveryDate",delivery);
+      return req("POST",M+base+"/state?country=ES",body.toString(),false);
+    });
+    return out;
+  }
+  private String findScalar(Object node,String... keys){
+    if(node==null)return "";
+    if(node instanceof JSONObject){JSONObject o=(JSONObject)node;for(String key:keys){String value=o.optString(key,"");if(!value.isEmpty()&&!"null".equals(value))return value;}java.util.Iterator<String> it=o.keys();while(it.hasNext()){String value=findScalar(o.opt(it.next()),keys);if(!value.isEmpty())return value;}}
+    else if(node instanceof JSONArray){JSONArray a=(JSONArray)node;for(int i=0;i<a.length();i++){String value=findScalar(a.opt(i),keys);if(!value.isEmpty())return value;}}
+    return "";
+  }
+
   // Consultas documentadas de Kamereon. Cada endpoint se captura por separado:
   // una función no disponible en el contrato no impide leer las demás.
   public JSONObject vehicleSnapshot() throws Exception {
     ensure();
     JSONObject out=new JSONObject();
+    capture(out,"myrDashboard",()->get(M,"/myr/api/v1/accounts/"+enc(account)+"/vehicles/"+enc(vin)+"/dashboard?country=ES&type=HEV&paired=true"));
+    capture(out,"myrConnectedVehicles",()->get(M,"/myr/api/v1/accounts/"+enc(account)+"/connected-vehicles?vin="+enc(vin)+"&country=ES"));
+    capture(out,"myrRemotes",()->get(M,"/myr/api/v1/accounts/"+enc(account)+"/vehicles/"+enc(vin)+"/remotes?country=ES"));
+    capture(out,"myrStateRequest",()->{
+      JSONObject details=vehicleDetails();String delivery=findScalar(details,"deliveryDate","inServiceDate","firstRegistrationDate","registrationDate","registrationDateTime");
+      if(delivery.length()>=10)delivery=delivery.substring(0,10);
+      if(!delivery.matches("\\\\d{4}-\\\\d{2}-\\\\d{2}"))throw new Exception("Dacia no ha facilitado la fecha de puesta en servicio; no se envía /state sin ese dato.");
+      JSONObject body=new JSONObject().put("uidveh",new JSONArray().put(202).put(345).put(831).put(820).put(204)).put("deliveryDate",delivery);
+      return req("POST",M+"/myr/api/v1/accounts/"+enc(account)+"/vehicles/"+enc(vin)+"/state?country=ES",body.toString(),false);
+    });
     capture(out,"batteryStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/battery-status?country=ES"));
     capture(out,"hvacStatus",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/hvac-status?country=ES"));
     capture(out,"charges",()->get(K+"/commerce/v1","/accounts/"+enc(account)+"/kamereon/kca/car-adapter/v1/cars/"+enc(vin)+"/charges?country=ES&start="+enc(chargeStartDate())+"&end="+enc(chargeEndDate())));
