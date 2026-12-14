@@ -758,5 +758,5 @@ public class MainActivity extends Activity {
  private void gapIn(LinearLayout l,int h){Space s=new Space(this);l.addView(s,new LinearLayout.LayoutParams(1,dp(h)));}
  private int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
  private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
- @Override protected void onDestroy(){super.onDestroy();io.shutdown();}
+ @Override protected void onDestroy(){climatePolling=false;climateHandler.removeCallbacksAndMessages(null);super.onDestroy();io.shutdown();}
 }
