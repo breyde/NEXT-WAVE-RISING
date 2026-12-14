@@ -1,5 +1,4 @@
 name: Build BREYDE SPRING
-# Rebuild after dashboard Canvas import fix
 on:
   workflow_dispatch:
   push:
@@ -50,13 +49,13 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: breyde-spring-1.6.2-debug
+          name: breyde-spring-1.6.3-debug
           path: breyde-spring/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Upload signed release APK
         if: ${{ env.BREYDE_SPRING_KEYSTORE_BASE64 != '' && env.BREYDE_SPRING_STORE_PASSWORD != '' && env.BREYDE_SPRING_KEY_ALIAS != '' && env.BREYDE_SPRING_KEY_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: breyde-spring-1.6.2-release
+          name: breyde-spring-1.6.3-release
           path: breyde-spring/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
