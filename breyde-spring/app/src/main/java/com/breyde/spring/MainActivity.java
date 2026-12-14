@@ -36,6 +36,12 @@ public class MainActivity extends Activity {
  private LinearLayout vehicleMetrics;
  private TextView heroRange,heroMileage,heroEnergy,heroPlate;
  private boolean vehicleLoading=false;
+ private TextView fanIcon,fanState;
+ private android.view.animation.RotateAnimation fanRotation;
+ private final Handler climateHandler=new Handler(Looper.getMainLooper());
+ private boolean climatePolling=false;
+ private final Runnable climatePoll=new Runnable(){public void run(){if(!climatePolling||!api.isLinked())return;io.execute(()->{try{JSONObject hv=api.hvacStatus();JSONObject attrs=nestedAttributes(hv);if(attrs==null)attrs=hv;String state=findStringRecursive(attrs,"hvacStatus","status","climateStatus");boolean on=state.equalsIgnoreCase("on")||state.equalsIgnoreCase("running")||state.equals("1")||state.equalsIgnoreCase("active");runOnUiThread(()->{setFanRunning(on);if(on)climateHandler.postDelayed(climatePoll,5000);else climatePolling=false;});}catch(Exception e){runOnUiThread(()->{if(climatePolling)climateHandler.postDelayed(climatePoll,7000);});}});}};
+
 
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);api=new RenaultApi(this);loadScheduleSettings();loadChargeSchedule();render();askNotifications();}
  @Override protected void onResume(){super.onResume();if(api!=null&&api.isLinked())refreshVehicleData();}
@@ -81,7 +87,7 @@ public class MainActivity extends Activity {
   gapIn(content,8);
   LinearLayout climate=card();climate.setPadding(dp(13),dp(9),dp(13),dp(9));content.addView(climate);
   LinearLayout ch=row();ch.setGravity(Gravity.CENTER_VERTICAL);climate.addView(ch);
-  TextView snow=text("❄",23,Color.rgb(130,190,235),true);snow.setPadding(dp(8),dp(3),dp(8),dp(3));snow.setBackground(solid(panel2,10));ch.addView(snow);
+  LinearLayout fanBadge=col();fanBadge.setGravity(Gravity.CENTER);fanBadge.setPadding(dp(8),dp(4),dp(8),dp(4));fanBadge.setBackground(solid(panel2,10));ch.addView(fanBadge);fanIcon=text("✥",25,Color.rgb(130,190,235),true);fanIcon.setGravity(Gravity.CENTER);fanBadge.addView(fanIcon,new LinearLayout.LayoutParams(dp(34),dp(30)));fanState=text("APAGADO",8,muted,true);fanBadge.addView(fanState);
   LinearLayout ct=col();ct.setPadding(dp(10),0,0,0);ch.addView(ct);ct.addView(text("CLIMATIZACIÓN",15,white,true));ct.addView(text("Control remoto del habitáculo",11,muted,false));
   climateStatus=text("Estado actual: consulta pendiente",10,muted,false);climate.addView(climateStatus);
   Button homeTemp=secondary("TEMPERATURA OBJETIVO · "+targetTemperature+" °C");homeTemp.setTextSize(10);climate.addView(homeTemp);homeTemp.setOnClickListener(v->temperatureDialog());
@@ -723,8 +729,11 @@ public class MainActivity extends Activity {
  }
  private void confirmAction(boolean start){
   if(!api.isLinked()){loginDialog();return;}
-  new AlertDialog.Builder(this).setTitle(start?"Encender climatización":"Detener climatización").setMessage(start?"¿Enviar ahora la orden real a tu Dacia Spring a "+targetTemperature+" °C?":"¿Enviar la orden para detener la climatización?").setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",(d,w)->run(()->sendClimateAction(start),res->new AlertDialog.Builder(this).setTitle("BREYDE SPRING").setMessage(res).setPositiveButton("Aceptar",null).show())).show();
+  new AlertDialog.Builder(this).setTitle(start?"Encender climatización":"Detener climatización").setMessage(start?"¿Enviar ahora la orden real a tu Dacia Spring a "+targetTemperature+" °C?":"¿Enviar la orden para detener la climatización?").setNegativeButton("Cancelar",null).setPositiveButton("Confirmar",(d,w)->run(()->sendClimateAction(start),res->{if(start){climatePolling=true;checkClimateAfterCommand(0);}else{climatePolling=false;climateHandler.removeCallbacks(climatePoll);setFanRunning(false);}toast(res);})).show();
  }
+ private void checkClimateAfterCommand(int attempt){io.execute(()->{try{JSONObject hv=api.hvacStatus();JSONObject attrs=nestedAttributes(hv);if(attrs==null)attrs=hv;String state=findStringRecursive(attrs,"hvacStatus","status","climateStatus");boolean on=state.equalsIgnoreCase("on")||state.equalsIgnoreCase("running")||state.equals("1")||state.equalsIgnoreCase("active");runOnUiThread(()->{setFanRunning(on);if(on){climatePolling=true;climateHandler.removeCallbacks(climatePoll);climateHandler.postDelayed(climatePoll,5000);}else if(attempt<4){climateHandler.postDelayed(()->checkClimateAfterCommand(attempt+1),3000);}else{climatePolling=false;showClimateError("Dacia ha aceptado la orden, pero no confirma que la climatización esté encendida. Comprueba el vehículo y vuelve a intentarlo.");}});}catch(Exception e){runOnUiThread(()->{climatePolling=false;setFanRunning(false);showClimateError("No se pudo confirmar el encendido de la climatización. "+(e.getMessage()==null?"":e.getMessage()));});}});}
+ private void setFanRunning(boolean running){if(fanIcon==null||fanState==null)return;if(running){if(fanRotation==null){fanRotation=new android.view.animation.RotateAnimation(0,360,android.view.animation.Animation.RELATIVE_TO_SELF,.5f,android.view.animation.Animation.RELATIVE_TO_SELF,.5f);fanRotation.setDuration(850);fanRotation.setRepeatCount(android.view.animation.Animation.INFINITE);fanRotation.setInterpolator(new android.view.animation.LinearInterpolator());}if(fanIcon.getAnimation()==null)fanIcon.startAnimation(fanRotation);fanIcon.setTextColor(green);fanState.setText("VENTILANDO");fanState.setTextColor(green);}else{fanIcon.clearAnimation();fanIcon.setTextColor(muted);fanState.setText("APAGADO");fanState.setTextColor(muted);}}
+ private void showClimateError(String message){new AlertDialog.Builder(this).setTitle("CLIMATIZACIÓN NO CONFIRMADA").setMessage(message).setPositiveButton("Aceptar",null).show();}
  private void loadScheduleSettings(){boolean[] saved=ScheduleStore.getDays(this);System.arraycopy(saved,0,days,0,7);hour=ScheduleStore.getHour(this);minute=ScheduleStore.getMinute(this);targetTemperature=ScheduleStore.getTemperature(this);}
  private void temperatureDialog(){NumberPicker picker=new NumberPicker(this);picker.setMinValue(16);picker.setMaxValue(30);picker.setValue(targetTemperature);new AlertDialog.Builder(this).setTitle("Temperatura objetivo").setMessage("Selecciona la temperatura de climatización (16–30 °C). Se enviará a Dacia al encender.").setView(picker).setNegativeButton("Cancelar",null).setPositiveButton("Guardar",(d,w)->{targetTemperature=picker.getValue();HistoryStore.add(this,"CLIMATIZACIÓN","Temperatura objetivo ajustada a "+targetTemperature+" °C");render();}).show();}
  private String sendClimateAction(boolean start)throws Exception{String result=start?ClimateActions.start(api,targetTemperature):api.hvacStop();HistoryStore.add(this,"CLIMATIZACIÓN",result+(start?" · "+targetTemperature+" °C":""));return result;}
