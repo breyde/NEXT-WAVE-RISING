@@ -278,26 +278,89 @@ public class MainActivity extends Activity {
   });
  }
  private void addSnapshotBlock(LinearLayout parent,JSONObject snap,String key,String icon,String title,String hint){
-  JSONObject block=snap.optJSONObject(key);boolean available=block!=null&&block.optBoolean("available");JSONObject response=block==null?null:block.optJSONObject("response");
+  JSONObject block=snap.optJSONObject(key);
+  boolean available=block!=null&&block.optBoolean("available");
+  JSONObject response=block==null?null:block.optJSONObject("response");
   LinearLayout c=card();parent.addView(c);
   LinearLayout h=row();h.setGravity(Gravity.CENTER_VERTICAL);c.addView(h);
-  h.addView(text(icon,22,orange,true));LinearLayout labels=col();labels.setPadding(dp(9),0,0,0);h.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
+  h.addView(text(icon,22,orange,true));
+  LinearLayout labels=col();labels.setPadding(dp(9),0,0,0);h.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
   labels.addView(text(title,12,white,true));
-  String statusLabel=available?"RESPUESTA RECIBIDA · "+countJsonValues(response)+" CAMPOS":classifyApiStatus(block);
+  String statusLabel=available?"DATOS RECIBIDOS DE DACIA":classifyApiStatus(block);
   labels.addView(text(statusLabel,9,available?green:muted,true));
   c.addView(text(hint,10,muted,false));
-  if(available&&response!=null){
-   java.util.ArrayList<String> fields=new java.util.ArrayList<>();collectJsonFields(response,"",fields,0);
-   if(fields.isEmpty())c.addView(text("El servidor respondió, pero no incluyó campos escalares interpretables.",10,muted,false));
-   else {LinearLayout grid=col();grid.setPadding(0,dp(6),0,dp(2));c.addView(grid);for(String field:fields){TextView line=text(field,10,white,false);line.setTypeface(Typeface.MONOSPACE);grid.addView(line);}}
-  }else{
+  if(!available){
    String error=block==null?"El servicio no respondió.":block.optString("error","Dacia no facilitó este dato.");
-   c.addView(text(error,10,muted,false));
+   c.addView(text(friendlyApiError(error),10,muted,false));
+   return;
   }
+  if("contracts".equals(key)&&response!=null){renderContractGroups(c,response);return;}
   if(response!=null){
-   TextView raw=text("VER RESPUESTA JSON COMPLETA  ▾",10,orange,true);raw.setPadding(0,dp(9),0,dp(3));c.addView(raw);
-   TextView payload=text(response.toString(),9,muted,false);payload.setTypeface(Typeface.MONOSPACE);payload.setTextIsSelectable(true);payload.setVisibility(View.GONE);c.addView(payload);
-   raw.setOnClickListener(v->{boolean show=payload.getVisibility()!=View.VISIBLE;payload.setVisibility(show?View.VISIBLE:View.GONE);raw.setText(show?"OCULTAR JSON  ▴":"VER RESPUESTA JSON COMPLETA  ▾");});
+   java.util.ArrayList<String> fields=new java.util.ArrayList<>();
+   collectJsonFields(response,"",fields,0);
+   if(fields.isEmpty())c.addView(text("Renault respondió, pero no incluyó datos que se puedan mostrar en este bloque.",10,muted,false));
+   else{
+    LinearLayout grid=col();grid.setPadding(0,dp(7),0,dp(2));c.addView(grid);
+    for(String field:fields){String pretty=humanizeJsonField(field);TextView line=text(pretty,11,white,false);line.setPadding(0,dp(3),0,dp(3));grid.addView(line);}
+   }
+  }else c.addView(text("Renault confirmó la consulta, sin contenido interpretable.",10,muted,false));
+ }
+ private String friendlyApiError(String error){
+  String e=error==null?"":error.toLowerCase(java.util.Locale.ROOT);
+  if(e.contains("http 404")||e.contains("not-found")||e.contains("not found"))return "Este servicio no ofrece una ruta disponible para esta cuenta o vehículo.";
+  if(e.contains("http 400"))return "Renault rechazó los parámetros de esta consulta. Los demás bloques se muestran de forma independiente.";
+  if(e.contains("http 401")||e.contains("http 403"))return "Renault requiere renovar o autorizar la sesión.";
+  return "No hay datos disponibles en esta consulta. Detalle técnico: "+error;
+ }
+ private String humanizeJsonField(String field){
+  String s=field;
+  String[] keys={"startDate","endDate","maximumMileage","durationMonths","statusLabel","groupLabel","description","connectivityType","subscriptionDateTime","price","currency","code","type"};
+  String[] names={"Inicio","Fin","Kilometraje máximo","Duración (meses)","Estado","Categoría","Descripción","Conectividad","Fecha de alta","Precio","Moneda","Código","Tipo"};
+  for(int i=0;i<keys.length;i++)s=s.replace(keys[i],names[i]);
+  s=s.replace("conditions[0].","Condiciones · ").replace("conditions[","Condiciones · ").replace("]  =","  =");
+  return s;
+ }
+ private String displayDate(String value){
+  if(value==null||value.length()<10)return value==null?"":value;
+  try{java.text.SimpleDateFormat in=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT);java.util.Date d=in.parse(value.substring(0,10));return new java.text.SimpleDateFormat("dd/MM/yyyy",new java.util.Locale("es","ES")).format(d);}catch(Exception e){return value;}
+ }
+ private JSONArray findContractArray(JSONObject response){
+  if(response==null)return null;
+  JSONArray arr=response.optJSONArray("value");if(arr!=null)return arr;
+  arr=response.optJSONArray("data");if(arr!=null)return arr;
+  JSONObject data=response.optJSONObject("data");if(data!=null){arr=data.optJSONArray("value");if(arr!=null)return arr;}
+  JSONObject result=response.optJSONObject("result");if(result!=null){arr=result.optJSONArray("value");if(arr!=null)return arr;arr=result.optJSONArray("data");}
+  return arr;
+ }
+ private void renderContractGroups(LinearLayout parent,JSONObject response){
+  JSONArray items=findContractArray(response);
+  if(items==null){java.util.ArrayList<String> fields=new java.util.ArrayList<>();collectJsonFields(response,"",fields,0);for(String f:fields)parent.addView(text(humanizeJsonField(f),11,white,false));return;}
+  if(items.length()==0){parent.addView(text("Renault no devuelve contratos asociados.",11,muted,false));return;}
+  String[] groups={"WARRANTY_MAINTENANCE_CONTRACTS","WARRANTY","CONNECTED_SERVICES","OTHER"};
+  String[] headings={"Planes de mantenimiento y extensiones","Garantías del vehículo","Servicios conectados","Otros contratos"};
+  for(int g=0;g<groups.length;g++){
+   LinearLayout section=col();boolean has=false;
+   for(int i=0;i<items.length();i++){
+    JSONObject item=items.optJSONObject(i);if(item==null)continue;
+    String type=item.optString("type","");String group=item.optString("group","");
+    boolean match=g==3?!(type.equals("WARRANTY_MAINTENANCE_CONTRACTS")||type.equals("WARRANTY")||type.equals("CONNECTED_SERVICES")):groups[g].equals(type);
+    if(!match)continue;
+    has=true;LinearLayout card=col();card.setPadding(dp(11),dp(10),dp(11),dp(10));card.setBackground(gradient(new int[]{Color.rgb(28,39,51),Color.rgb(22,30,40)},14));section.addView(card);
+    String name=item.optString("description",item.optString("groupLabel",item.optString("code","Contrato Dacia")));
+    card.addView(text(name,12,white,true));
+    String status=item.optString("statusLabel",item.optString("status","Estado no indicado"));
+    int statusColor="ACTIVE".equals(item.optString("status"))?green:("ENDED".equals(item.optString("status"))?muted:orange);
+    card.addView(text(status,10,statusColor,true));
+    String dates="";
+    if(item.has("startDate"))dates+="Desde "+displayDate(item.optString("startDate"));
+    if(item.has("endDate"))dates+=(dates.isEmpty()?"":"  ·  ")+"Hasta "+displayDate(item.optString("endDate"));
+    if(!dates.isEmpty())card.addView(text(dates,10,muted,false));
+    JSONArray conditions=item.optJSONArray("conditions");
+    if(conditions!=null&&conditions.length()>0){JSONObject cond=conditions.optJSONObject(0);if(cond!=null&&cond.has("maximumMileage"))card.addView(text("Límite: "+cond.optString("maximumMileage")+" "+cond.optString("mileageUnit","km"),10,muted,false));}
+    if(item.has("durationMonths"))card.addView(text("Duración: "+item.optInt("durationMonths")+" meses",9,muted,false));
+    if(item.has("contractId"))card.addView(text("Referencia: "+item.optString("contractId"),9,muted,false));
+   }
+   if(has){parent.addView(text(headings[g],11,orange,true));parent.addView(section);}
   }
  }
  private String classifyApiStatus(JSONObject block){
