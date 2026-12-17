@@ -34,7 +34,7 @@ button{cursor:pointer;font-weight:700}.primary{background:var(--blue);color:whit
 <header><div class="wrap brand-head"><svg class="brand-mark" viewBox="0 0 180 170" role="img" aria-label="Casco de seguridad"><path d="M28 80 Q28 25 90 14 Q152 25 152 80 L164 91 L158 105 L22 105 L16 91Z" fill="#174c91" stroke="#071a33" stroke-width="5"/><path d="M48 33 L55 74 M77 18 L80 67 M103 18 L100 67 M132 33 L125 74" stroke="#f08b28" stroke-width="7"/><path d="M42 83 L138 83 L135 95 L45 95Z" fill="#f08b28"/><path d="M34 106 Q42 151 90 163 Q138 151 146 106 L128 111 Q120 139 90 148 Q60 139 52 111Z" fill="#f08b28" stroke="#071a33" stroke-width="5"/><path d="M49 111 Q58 139 90 149 L90 113Z" fill="#fff"/><path d="M91 113 L131 111 Q122 139 91 149Z" fill="#e7eef8"/></svg><h1>DAVID RIBADULLA CORES</h1><p class="sub">SIMULACRO PRL BÁSICO 60H · XUNTA DE GALICIA</p></div></header>
 <main>
 <section class="panel">
- <div class="controls"><div><strong id="count">30 preguntas</strong><div class="notice">Simulacro inicial · selección de artículos de ambas normas</div></div><label class="notice">Orden <select id="order"><option value="fixed">Por bloques</option><option value="random">Aleatorio</option></select></label></div>
+ <div class="controls"><div><strong id="count">60 preguntas</strong><div class="notice">Seis bloques de 10 preguntas · corrección progresiva</div></div><label class="notice">Orden <select id="order"><option value="fixed">Por bloques</option><option value="random">Aleatorio</option></select></label></div>
  <div class="progress"><div class="bar" id="bar"></div></div><p class="notice" id="progressText">0 de 30 respondidas</p>
 </section>
 <div id="quiz"></div>
@@ -152,7 +152,7 @@ function updateProgress(){
 function render(){
  const qs=current();quiz.innerHTML='';
  const heading=document.createElement('section');heading.className='panel block-heading';
- heading.innerHTML='<div class="eyebrow">SIMULACRO PRL · 60 HORAS</div><h2>'+moduleNames[Math.min(blockIndex,5)]+'</h2><p class="notice">Bloque '+(blockIndex+1)+' de '+totalBlocks+' · Preguntas '+(blockIndex*10+1)+'–'+(blockIndex*10+qs.length)+' · Contesta las 10 para corregir y continuar.</p>';quiz.append(heading);
+ heading.innerHTML='<div class="eyebrow">SIMULACRO PRL · 60 HORAS</div><h2>'+moduleNames[Math.min(blockIndex,5)]+'</h2><p class="notice">Bloque '+(blockIndex+1)+' de '+totalBlocks+' · Preguntas '+(blockIndex*10+1)+'–'+(blockIndex*10+qs.length)+' · Contesta las 10 preguntas para corregir y continuar con el siguiente bloque.</p>';quiz.append(heading);
  qs.forEach((q,j)=>{const i=blockIndex*10+j;let card=document.createElement('section');card.className='question';card.id='q'+i;
  let head=document.createElement('div');head.className='qhead';head.innerHTML='<span>PREGUNTA '+(i+1)+'</span><span>'+q.topic+'</span>';card.append(head);
  let title=document.createElement('h2');title.textContent=q.q;card.append(title);
