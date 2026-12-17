@@ -67,6 +67,11 @@ body{top:0!important}
 .lang-choice:hover,.lang-choice[aria-selected="true"]{background:#edf3fb}
 .lang-flag-gl{display:inline-block;position:relative;flex:0 0 28px;width:28px;height:18px;border:1px solid #b8c5d3;border-radius:2px;overflow:hidden;background:#fff}
 .lang-flag-gl:after{content:"";position:absolute;width:140%;height:6px;left:-20%;top:6px;background:#168bd2;transform:rotate(-32deg)}
+
+/* Persisted language is controlled by the in-page selector; hide Google’s own banner. */
+#google_translate_element{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important}
+.goog-te-banner-frame,.skiptranslate iframe,.goog-te-gadget,.goog-logo-link{display:none!important}
+body{top:0!important}
 </style></head>
 <body>
 <header><div class="wrap brand-head notranslate" translate="no"><img class="brand-mark" src="https://raw.githubusercontent.com/breyde/NEXT-WAVE-RISING/main/img/39248.gif" alt="Simulacro PRL" width="640" height="360"><h1>DAVID RIBADULLA CORES</h1><p class="sub">SIMULACRO PRL BÁSICO 60H · XUNTA DE GALICIA</p></div></header>
@@ -82,9 +87,27 @@ body{top:0!important}
 <p class="notice">Material de práctica. La referencia de cada pregunta identifica la norma y el artículo utilizado. Para estudiar, contrasta siempre el texto consolidado y la publicación oficial del BOE.</p>
 </main>
 <script>
-function googleTranslateElementInit(){try{new google.translate.TranslateElement({pageLanguage:"es",includedLanguages:"gl",autoDisplay:false},"google_translate_element");}catch(e){}}
-function setPageLanguage(code){const combo=document.querySelector(".goog-te-combo");if(!combo)return;combo.value=code==="gl"?"gl":"";combo.dispatchEvent(new Event("change"));}
-function reapplyPageLanguage(){if(document.getElementById("language")?.value==="gl")setTimeout(()=>setPageLanguage("gl"),300);}
+const LANG_KEY='prl60-language';
+function getSavedLanguage(){try{return localStorage.getItem(LANG_KEY)==='gl'?'gl':'es'}catch(e){return 'es'}}
+function setTranslateCookie(code){
+ const value=code==='gl'?'/es/gl':'/es/es';
+ document.cookie='googtrans='+value+';path=/;max-age=31536000;SameSite=Lax';
+ try{localStorage.setItem(LANG_KEY,code)}catch(e){}
+}
+function googleTranslateElementInit(){
+ try{
+  new google.translate.TranslateElement({pageLanguage:'es',includedLanguages:'gl',autoDisplay:false, multilanguagePage:false},'google_translate_element');
+  const lang=getSavedLanguage();
+  if(lang==='gl')setTimeout(()=>setPageLanguage('gl'),600);
+ }catch(e){}
+}
+function setPageLanguage(code){
+ const combo=document.querySelector('.goog-te-combo');
+ if(combo){combo.value=code==='gl'?'gl':'';combo.dispatchEvent(new Event('change'));}
+}
+function reapplyPageLanguage(){
+ if(getSavedLanguage()==='gl')setTimeout(()=>setPageLanguage('gl'),450);
+}
 const bank = [
 {law:'Ley 31/1995',art:'Art. 4',topic:'Definiciones',q:'A efectos de la Ley 31/1995, ¿qué se entiende por riesgo laboral?',o:['La posibilidad de que un trabajador sufra un daño derivado del trabajo.','Cualquier daño que ya se haya producido.','La ausencia de medidas de emergencia.','La probabilidad de que se produzca únicamente un accidente mortal.'],a:0},
 {law:'Ley 31/1995',art:'Art. 4',topic:'Definiciones',q:'¿Qué elementos se valoran conjuntamente para calificar la gravedad de un riesgo?',o:['La antigüedad y la categoría profesional.','La probabilidad del daño y la severidad del mismo.','El coste económico y la duración de la jornada.','El número de trabajadores y el tamaño del centro.'],a:1},
@@ -336,7 +359,17 @@ function applyLanguage(){
  render();
  reapplyPageLanguage();
 }
-document.getElementById('language').addEventListener('change',()=>{applyLanguage();setTimeout(()=>setPageLanguage(document.getElementById('language').value),700);});
+document.getElementById('language').value=getSavedLanguage();
+document.getElementById('language').addEventListener('change',()=>{
+ const code=document.getElementById('language').value;
+ setTranslateCookie(code);
+ if(code==='es'){
+  // Restore the original Spanish source page, clearing Google Translate's translated DOM.
+  document.cookie='googtrans=;path=/;expires=Thu, 01 Jan 1970 00:00:00 GMT;SameSite=Lax';
+ }
+ try{sessionStorage.setItem('prl60-block',document.getElementById('block-select').value)}catch(e){}
+ location.reload();
+});
 (function(){
  const native=document.getElementById('language');if(!native)return;
  const picker=document.createElement('span');picker.className='lang-picker';
@@ -353,7 +386,9 @@ document.getElementById('language').addEventListener('change',()=>{applyLanguage
 })();
 
 
-const blockSelect=document.getElementById('block-select');blockSets.forEach((b,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=b.label;blockSelect.append(o)});
+const blockSelect=document.getElementById('block-select');
+try{const savedBlock=sessionStorage.getItem('prl60-block');if(savedBlock!==null)blockSelect.value=savedBlock;sessionStorage.removeItem('prl60-block')}catch(e){}
+blockSets.forEach((b,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=b.label;blockSelect.append(o)});
 document.getElementById('count').textContent=normalQuestions.length+' preguntas legales + '+retainedExtras.length+' complementarias + '+specialQuestions.length+' especiales';
 
 render();
