@@ -1,0 +1,36 @@
+name: Publish PRL test to GitHub Pages
+on:
+  push:
+    branches:
+      - prl-xunta-test-60h
+    paths:
+      - 'prl-test/**'
+      - '.github/workflows/prl-pages.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: prl-xunta-test-60h
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload PRL site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: prl-test
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
