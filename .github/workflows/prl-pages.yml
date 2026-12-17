@@ -1,4 +1,5 @@
 name: Publish PRL test to GitHub Pages
+
 on:
   push:
     branches:
@@ -7,32 +8,50 @@ on:
       - 'prl-test/**'
       - '.github/workflows/prl-pages.yml'
   workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
 concurrency:
   group: pages
   cancel-in-progress: true
+
 jobs:
   deploy:
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      # Start from the current main site so its existing content is preserved.
+      - name: Checkout main website
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site
+
+      # Fetch the PRL exam from its independent working branch.
+      - name: Checkout PRL test
         uses: actions/checkout@v4
         with:
           ref: prl-xunta-test-60h
-      - name: Configure Pages
+          path: prl-source
+
+      - name: Add PRL test under its own path
+        run: |
+          mkdir -p site/prl-test
+          cp -R prl-source/prl-test/. site/prl-test/
+
+      - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
-      - name: Upload PRL site
+
+      - name: Upload complete website
         uses: actions/upload-pages-artifact@v3
         with:
-          path: prl-test
-      - name: Deploy to GitHub Pages
+          path: site
+
+      - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
-
-# Trigger deployment after enabling GitHub Pages Actions source.
