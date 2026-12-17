@@ -35,7 +35,7 @@ button{cursor:pointer;font-weight:700}.primary{background:var(--blue);color:whit
 @keyframes helmetGlow{0%,100%{filter:drop-shadow(0 0 0 rgba(255,146,45,0))}50%{filter:drop-shadow(0 0 10px rgba(255,146,45,.55))}}
 .ref{display:block;margin:12px 0 0;padding:9px 11px;border-left:3px solid #9ab5dc;background:#f6f8fc;border-radius:6px;color:#52637b;font-size:.82rem;line-height:1.45;font-family:system-ui,sans-serif}
 .legal-frame{display:block;width:100%;height:min(62vh,650px);border:1px solid #dce4ef;border-radius:10px;background:white}\n
-html,body{width:100%;max-width:100%;overflow-x:hidden}
+html,body{width:100%;max-width:100%;overflow-x:hidden}\n.galicia-flag{display:inline-block;width:28px;height:18px;vertical-align:middle;margin:0 6px;border:1px solid #cbd5e1;border-radius:2px;background:linear-gradient(155deg,#fff 0 43%,#168bd2 44% 57%,#fff 58% 100%)}
 main,.panel,.controls,.controls>label{min-width:0;max-width:100%}
 .controls{width:100%}
 .controls label[for="block-select"]{flex:1 1 100%;width:100%;display:flex;flex-direction:column;align-items:stretch;gap:6px}
@@ -49,11 +49,11 @@ main,.panel,.controls,.controls>label{min-width:0;max-width:100%}
 body{top:0!important}
 </style></head>
 <body>
-<header><div class="wrap brand-head"><svg class="brand-mark" viewBox="0 0 180 170" role="img" aria-label="Casco de seguridad"><path d="M28 80 Q28 25 90 14 Q152 25 152 80 L164 91 L158 105 L22 105 L16 91Z" fill="#174c91" stroke="#071a33" stroke-width="5"/><path d="M48 33 L55 74 M77 18 L80 67 M103 18 L100 67 M132 33 L125 74" stroke="#f08b28" stroke-width="7"/><path d="M42 83 L138 83 L135 95 L45 95Z" fill="#f08b28"/><path d="M34 106 Q42 151 90 163 Q138 151 146 106 L128 111 Q120 139 90 148 Q60 139 52 111Z" fill="#f08b28" stroke="#071a33" stroke-width="5"/><path d="M49 111 Q58 139 90 149 L90 113Z" fill="#fff"/><path d="M91 113 L131 111 Q122 139 91 149Z" fill="#e7eef8"/></svg><h1>DAVID RIBADULLA CORES</h1><p class="sub">SIMULACRO PRL BÁSICO 60H · XUNTA DE GALICIA</p></div></header>
+<header><div class="wrap brand-head"><svg class="brand-mark" viewBox="0 0 180 170" role="img" aria-label="Simulacro de prevención: escudo y lista de comprobación"><path d="M90 10 L151 32 V82 Q148 126 90 158 Q32 126 29 82 V32Z" fill="#174c91" stroke="#071a33" stroke-width="7"/><rect x="54" y="43" width="72" height="88" rx="9" fill="#fff" stroke="#f08b28" stroke-width="6"/><path d="M73 36 H107" stroke="#f08b28" stroke-width="9" stroke-linecap="round"/><path d="M67 70 L76 79 L91 62 M67 99 L76 108 L91 91" fill="none" stroke="#16834a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M99 72 H115 M99 101 H115" stroke="#174c91" stroke-width="6" stroke-linecap="round"/></svg><h1>DAVID RIBADULLA CORES</h1><p class="sub">SIMULACRO PRL BÁSICO 60H · XUNTA DE GALICIA</p></div></header>
 <div id="google_translate_element" aria-hidden="true"></div>
 <main>
 <section class="panel">
- <div class="controls"><div><strong id="count">Examen PRL 60h</strong><div class="notice" id="count-note">Bloques de 10 + bloque especial de temas prioritarios</div></div><label class="notice" for="block-select">Bloque <select id="block-select"></select></label><label class="notice" for="language">Idioma <select id="language"><option value="es">🇪🇸 Castellano</option><option value="gl">🇬🇦 Galego</option></select></label></div>
+ <div class="controls"><div><strong id="count">Examen PRL 60h</strong><div class="notice" id="count-note">Bloques de 10 + bloque especial de temas prioritarios</div></div><label class="notice" for="block-select">Bloque <select id="block-select"></select></label><label class="notice language-label" for="language">Idioma <span class="galicia-flag" aria-label="Bandeira de Galicia"></span><select id="language"><option value="es">🇪🇸 Castellano</option><option value="gl">Galego</option></select></label></div>
  <div class="progress"><div class="bar" id="bar"></div></div><p class="notice" id="progressText">0 respondidas neste bloque</p>
 </section>
 <div id="quiz"></div>
