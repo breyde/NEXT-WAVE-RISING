@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101a2b"><title>PRL · Preparación Xunta de Galicia</title>
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--ink:#172338;--muted:#66758b;--blue:#2457a7;--blue2:#eaf1ff;--green:#167344;--greenbg:#e6f6ed;--red:#b42332;--redbg:#fff0f1;--line:#e1e7f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:linear-gradient(130deg,#101a2b,#1d3d6c);color:white;padding:28px 18px 34px}
+.wrap{max-width:900px;margin:auto} .eyebrow{font-size:.76rem;letter-spacing:.13em;text-transform:uppercase;color:#b9d1ff;font-weight:700}
+h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.12;margin:8px 0}.sub{color:#d6e2f5;max-width:650px}
+main{max-width:900px;margin:-16px auto 50px;padding:0 14px}
+.panel,.question,.result{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 5px 20px #1a31500a}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+select,button{font:inherit;border-radius:10px;padding:11px 14px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+button{cursor:pointer;font-weight:700}.primary{background:var(--blue);color:white;border-color:var(--blue)}button:disabled{opacity:.5;cursor:not-allowed}
+.progress{height:8px;background:#e8edf5;border-radius:99px;overflow:hidden;margin-top:14px}.bar{height:100%;width:0;background:#4b83dc;transition:width .2s}
+.qhead{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:.85rem;font-weight:700}
+.question h2{font-size:1.08rem;line-height:1.4;margin:12px 0 15px}
+.options{display:grid;gap:9px}.option{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:11px;cursor:pointer;background:#fff}
+.option:has(input:checked){border-color:#6b95dc;background:var(--blue2)}.option input{margin-top:5px;accent-color:var(--blue);flex:0 0 auto}
+.ref{margin:13px 0 0;padding-top:10px;border-top:1px dashed var(--line);font-size:.78rem;color:#77849a;font-family:Georgia,serif}
+.actions{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin:18px 0}
+.result{display:none}.score{font-size:2rem;font-weight:800;color:var(--blue)}.review-item{border-top:1px solid var(--line);padding:14px 0}.review-item h3{font-size:1rem;margin:0 0 8px}
+.correct{color:var(--green);background:var(--greenbg);border-radius:8px;padding:7px 10px;display:block;margin:5px 0;font-weight:650}
+.wrong{color:var(--red);background:var(--redbg);border-radius:8px;padding:7px 10px;display:block;margin:5px 0;text-decoration:line-through}
+.neutral{color:var(--muted);font-size:.9rem}.notice{font-size:.88rem;color:var(--muted);line-height:1.5}
+@media(min-width:650px){.question{padding:22px}.options{grid-template-columns:1fr 1fr}}
+</style></head>
+<body>
+<header><div class="wrap"><div class="eyebrow">Preparación · PRL 60 horas</div><h1>Simulacro de Prevención de Riesgos Laborales</h1><p class="sub">Formato tipo test de cuatro alternativas, una sola respuesta válida y revisión completa al entregar.</p></div></header>
+<main>
+<section class="panel">
+ <div class="controls"><div><strong id="count">30 preguntas</strong><div class="notice">Simulacro inicial · selección de artículos de ambas normas</div></div><label class="notice">Orden <select id="order"><option value="fixed">Por bloques</option><option value="random">Aleatorio</option></select></label></div>
+ <div class="progress"><div class="bar" id="bar"></div></div><p class="notice" id="progressText">0 de 30 respondidas</p>
+</section>
+<div id="quiz"></div>
+<div class="actions"><button id="reset">Reiniciar</button><button class="primary" id="submit">Enviar examen</button></div>
+<section class="result" id="result" aria-live="polite"></section>
+<p class="notice">Material de práctica. La referencia de cada pregunta identifica la norma y el artículo utilizado. Para estudiar, contrasta siempre el texto consolidado y la publicación oficial del BOE.</p>
+</main>
+<script>
+const bank = [
+{law:'Ley 31/1995',art:'Art. 4',topic:'Definiciones',q:'A efectos de la Ley 31/1995, ¿qué se entiende por riesgo laboral?',o:['La posibilidad de que un trabajador sufra un daño derivado del trabajo.','Cualquier daño que ya se haya producido.','La ausencia de medidas de emergencia.','La probabilidad de que se produzca únicamente un accidente mortal.'],a:0},
+{law:'Ley 31/1995',art:'Art. 4',topic:'Definiciones',q:'¿Qué elementos se valoran conjuntamente para calificar la gravedad de un riesgo?',o:['La antigüedad y la categoría profesional.','La probabilidad del daño y la severidad del mismo.','El coste económico y la duración de la jornada.','El número de trabajadores y el tamaño del centro.'],a:1},
+{law:'Ley 31/1995',art:'Art. 14',topic:'Derecho a la protección',q:'¿Quién tiene el deber de garantizar la seguridad y salud de los trabajadores a su servicio?',o:['Exclusivamente los delegados de prevención.','La mutua colaboradora.','El empresario.','Cada trabajador por separado.'],a:2},
+{law:'Ley 31/1995',art:'Art. 14',topic:'Derecho a la protección',q:'El derecho de los trabajadores a una protección eficaz en seguridad y salud supone:',o:['Que la protección depende de que exista un accidente previo.','Un correlativo deber del empresario de protección frente a los riesgos laborales.','Que el trabajador debe financiar sus EPI.','Que solo se aplica a trabajadores indefinidos.'],a:1},
+{law:'Ley 31/1995',art:'Art. 15',topic:'Principios preventivos',q:'¿Cuál es uno de los principios generales de la acción preventiva?',o:['Priorizar siempre la protección individual.','Evaluar incluso los riesgos que pueden evitarse antes de intentar evitarlos.','Combatir los riesgos en su origen.','Adaptar la persona al puesto sin modificar las condiciones.'],a:2},
+{law:'Ley 31/1995',art:'Art. 15',topic:'Principios preventivos',q:'Cuando sea posible, ¿qué tipo de protección debe anteponerse a la individual?',o:['La protección colectiva.','La protección voluntaria.','La protección exclusivamente médica.','La protección posterior al accidente.'],a:0},
+{law:'Ley 31/1995',art:'Art. 16',topic:'Evaluación y planificación',q:'La evaluación de riesgos debe servir de base para:',o:['Sustituir el plan de prevención.','Determinar las medidas preventivas y, cuando proceda, planificar la actividad preventiva.','Eliminar la obligación de formar a los trabajadores.','Trasladar la responsabilidad a los trabajadores.'],a:1},
+{law:'Ley 31/1995',art:'Art. 16',topic:'Evaluación y planificación',q:'¿Cuándo debe realizarse una evaluación de riesgos?',o:['Solo después de un accidente grave.','Únicamente al abrir la empresa.','Con carácter inicial y cuando cambien las condiciones relevantes o se produzcan daños para la salud, en los términos legales.','Una vez cada diez años, sin excepciones.'],a:2},
+{law:'Ley 31/1995',art:'Art. 17',topic:'Equipos y protección',q:'Los equipos de trabajo deben ser:',o:['Adecuados al trabajo que deba realizarse y convenientemente adaptados, de forma que garanticen la seguridad y salud.','Elegidos libremente por cada trabajador sin evaluación.','Sustituidos siempre por EPI.','Utilizados aunque presenten defectos menores.'],a:0},
+{law:'Ley 31/1995',art:'Art. 17',topic:'Equipos y protección',q:'Cuando los riesgos no puedan evitarse o limitarse suficientemente por medios técnicos de protección colectiva o medidas de organización, el empresario deberá:',o:['Permitir el trabajo sin protección.','Proporcionar equipos de protección individual adecuados.','Exigir que el trabajador compre sus propios equipos.','Suspender indefinidamente toda actividad empresarial.'],a:1},
+{law:'Ley 31/1995',art:'Art. 18',topic:'Información y consulta',q:'La información preventiva a los trabajadores debe incluir, entre otros aspectos:',o:['Solo los resultados económicos de la empresa.','Los riesgos para la seguridad y salud, tanto generales como específicos del puesto.','Únicamente el nombre del servicio de prevención.','Los datos personales de todos los compañeros.'],a:1},
+{law:'Ley 31/1995',art:'Art. 18',topic:'Información y consulta',q:'La consulta a los trabajadores en materia preventiva debe efectuarse:',o:['Con la debida antelación, en las cuestiones previstas legalmente.','Solo después de adoptar la decisión.','Únicamente cuando lo autorice la Inspección.','Nunca, si existe servicio de prevención ajeno.'],a:0},
+{law:'Ley 31/1995',art:'Art. 19',topic:'Formación',q:'La formación preventiva de los trabajadores debe ser:',o:['Teórica únicamente y fuera del horario laboral sin compensación.','Suficiente y adecuada, teórica y práctica, centrada en el puesto o función.','Voluntaria en todos los casos.','Sustituida por la entrega de un folleto.'],a:1},
+{law:'Ley 31/1995',art:'Art. 19',topic:'Formación',q:'¿Quién debe asumir el coste de la formación preventiva?',o:['El trabajador.','La representación legal de los trabajadores.','El empresario, sin que pueda recaer coste alguno sobre los trabajadores.','La Administración autonómica en todos los casos.'],a:2},
+{law:'Ley 31/1995',art:'Art. 20',topic:'Emergencias',q:'Al analizar las posibles situaciones de emergencia, el empresario debe:',o:['Tener en cuenta el tamaño y actividad de la empresa y la posible presencia de personas ajenas.','Considerar únicamente los incendios.','Delegar toda planificación en los servicios externos.','Actuar solo cuando ocurra una emergencia.'],a:0},
+{law:'Ley 31/1995',art:'Art. 20',topic:'Emergencias',q:'Entre las medidas de emergencia deben contemplarse:',o:['Primeros auxilios, lucha contra incendios y evacuación de los trabajadores.','Solo la comunicación a proveedores.','Únicamente la protección de maquinaria.','La continuidad de la producción por encima de la evacuación.'],a:0},
+{law:'Ley 31/1995',art:'Art. 21',topic:'Riesgo grave e inminente',q:'Ante un riesgo grave e inminente, el trabajador tiene derecho a:',o:['Continuar siempre trabajando hasta recibir autorización escrita.','Interrumpir su actividad y, si es necesario, abandonar el lugar de trabajo.','Esperar obligatoriamente a que llegue la Inspección.','Renunciar a la protección preventiva.'],a:1},
+{law:'Ley 31/1995',art:'Art. 21',topic:'Riesgo grave e inminente',q:'¿Puede el empresario exigir que se reanude el trabajo mientras persista el peligro grave e inminente?',o:['Sí, si lo solicita el cliente.','Sí, si se trata de una tarea urgente.','No, salvo las excepciones legalmente previstas para razones de seguridad debidamente justificadas.','Sí, si el trabajador tiene experiencia.'],a:2},
+{law:'Ley 31/1995',art:'Art. 22',topic:'Vigilancia de la salud',q:'Como regla general, la vigilancia de la salud requiere:',o:['El consentimiento del trabajador.','La autorización del cliente.','La decisión exclusiva del mando intermedio.','Que se haya producido previamente una lesión.'],a:0},
+{law:'Ley 31/1995',art:'Art. 22',topic:'Vigilancia de la salud',q:'Los datos relativos a la vigilancia de la salud del trabajador:',o:['Pueden facilitarse libremente a cualquier mando.','No pueden utilizarse con fines discriminatorios ni en perjuicio del trabajador.','Deben publicarse en el tablón de anuncios.','Pertenecen a la empresa y carecen de confidencialidad.'],a:1},
+{law:'Ley 31/1995',art:'Art. 25',topic:'Trabajadores sensibles',q:'El empresario debe garantizar una protección específica a trabajadores que, por sus características personales o estado biológico conocido, sean:',o:['Especialmente sensibles a los riesgos derivados del trabajo.','De nueva incorporación exclusivamente.','Personal de oficina exclusivamente.','Trabajadores con contrato temporal exclusivamente.'],a:0},
+{law:'Ley 31/1995',art:'Art. 25',topic:'Trabajadores sensibles',q:'La evaluación de riesgos debe tener en cuenta las características de los trabajadores especialmente sensibles para:',o:['Excluirlos automáticamente de la empresa.','Adoptar las medidas preventivas y de protección necesarias.','Reducir sus derechos de información.','Evitar documentar la evaluación.'],a:1},
+{law:'Ley 31/1995',art:'Art. 29',topic:'Obligaciones trabajadores',q:'Una obligación de los trabajadores en materia preventiva es:',o:['Ignorar las instrucciones de seguridad si tienen experiencia.','Usar adecuadamente máquinas, herramientas y equipos de protección facilitados.','Modificar los equipos de seguridad por iniciativa propia.','Asumir las obligaciones legales del empresario.'],a:1},
+{law:'Ley 31/1995',art:'Art. 29',topic:'Obligaciones trabajadores',q:'Si un trabajador observa una situación que, a su juicio, entraña un riesgo para la seguridad y salud, debe:',o:['Comunicarla inmediatamente a su superior jerárquico directo y a los trabajadores designados o servicio de prevención, en su caso.','Publicarla en redes sociales.','Esperar a que ocurra un accidente.','Resolverla siempre por su cuenta, aunque no esté capacitado.'],a:0},
+{law:'RD 39/1997',art:'Art. 1',topic:'Integración preventiva',q:'La prevención de riesgos laborales debe integrarse:',o:['Solo en el departamento de recursos humanos.','En el sistema general de gestión de la empresa y en todos sus niveles jerárquicos.','Únicamente en las empresas industriales.','Solo cuando exista un servicio de prevención propio.'],a:1},
+{law:'RD 39/1997',art:'Art. 1',topic:'Integración preventiva',q:'La integración de la prevención implica que debe proyectarse en:',o:['Los procesos técnicos, la organización del trabajo y las condiciones en que se presta.','Solo en los reconocimientos médicos.','Exclusivamente en la documentación administrativa.','Únicamente en la formación inicial.'],a:0},
+{law:'RD 39/1997',art:'Art. 2',topic:'Plan de prevención',q:'¿Quién debe aprobar el plan de prevención de riesgos laborales?',o:['La dirección de la empresa.','El delegado de prevención en solitario.','La mutua colaboradora.','La Inspección de Trabajo.'],a:0},
+{law:'RD 39/1997',art:'Art. 2',topic:'Plan de prevención',q:'El plan de prevención debe ser conocido por:',o:['Solo la dirección.','Todos los trabajadores.','Únicamente el servicio de prevención ajeno.','Solo la autoridad laboral.'],a:1},
+{law:'RD 39/1997',art:'Art. 3',topic:'Evaluación',q:'La evaluación de riesgos laborales es:',o:['El proceso dirigido a estimar la magnitud de los riesgos que no hayan podido evitarse.','Un registro de accidentes ya ocurridos.','Una inspección exclusivamente económica.','Un documento voluntario sin relación con la planificación.'],a:0},
+{law:'RD 39/1997',art:'Art. 3',topic:'Evaluación',q:'La evaluación de riesgos debe proporcionar al empresario información para:',o:['Decidir sobre la necesidad de adoptar medidas preventivas y, en tal caso, sobre el tipo de medidas.','Sustituir la formación de los trabajadores.','Evitar la consulta a los representantes.','Eliminar la vigilancia de la salud.'],a:0}
+];
+const quiz=document.getElementById('quiz'),bar=document.getElementById('bar'),progressText=document.getElementById('progressText'),result=document.getElementById('result');
+let questions=[...bank],answers={},submitted=false;
+function shuffle(a){let x=[...a];for(let i=x.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x}
+function render(){
+ quiz.innerHTML='';questions.forEach((q,i)=>{let card=document.createElement('section');card.className='question';card.id='q'+i;
+ let head=document.createElement('div');head.className='qhead';head.innerHTML='<span>PREGUNTA '+(i+1)+'</span><span>'+q.topic+'</span>';card.append(head);
+ let title=document.createElement('h2');title.textContent=q.q;card.append(title);
+ let opts=document.createElement('div');opts.className='options';
+ q.o.forEach((t,j)=>{let lab=document.createElement('label');lab.className='option';let inp=document.createElement('input');inp.type='radio';inp.name='q'+i;inp.value=j;inp.checked=answers[i]===j;inp.disabled=submitted;inp.addEventListener('change',()=>{answers[i]=j;updateProgress()});let span=document.createElement('span');span.textContent=String.fromCharCode(65+j)+'. '+t;lab.append(inp,span);opts.append(lab)});card.append(opts);
+ let ref=document.createElement('div');ref.className='ref';ref.textContent=q.law+' · '+q.art;card.append(ref);quiz.append(card)});
+ updateProgress()
+}
+function updateProgress(){let n=Object.keys(answers).length;bar.style.width=(n/questions.length*100)+'%';progressText.textContent=n+' de '+questions.length+' respondidas'}
+function finish(){if(submitted)return;submitted=true;let right=0,blank=0;questions.forEach((q,i)=>{if(answers[i]===undefined)blank++;else if(answers[i]===q.a)right++});let wrong=questions.length-right-blank;let pct=Math.round(right/questions.length*100);
+ result.style.display='block';result.innerHTML='<div class="eyebrow" style="color:#2457a7">Resultado del simulacro</div><div class="score">'+right+' / '+questions.length+'</div><p><strong>'+pct+'%</strong> de aciertos · '+wrong+' fallos · '+blank+' sin contestar</p><p class="notice">Revisión de respuestas: verde = correcta; rojo tachado = respuesta marcada incorrectamente.</p><div id="review"></div>';
+ const review=result.querySelector('#review');questions.forEach((q,i)=>{let d=document.createElement('div');d.className='review-item';let h=document.createElement('h3');h.textContent=(i+1)+'. '+q.q;d.append(h);let your=document.createElement('p');your.className='neutral';your.textContent='Tu respuesta: '+(answers[i]===undefined?'Sin contestar':String.fromCharCode(65+answers[i])+'. '+q.o[answers[i]]);d.append(your);if(answers[i]!==q.a){let w=document.createElement('span');w.className='wrong';w.textContent=answers[i]===undefined?'No contestada':String.fromCharCode(65+answers[i])+'. '+q.o[answers[i]];d.append(w)}let c=document.createElement('span');c.className='correct';c.textContent='Correcta: '+String.fromCharCode(65+q.a)+'. '+q.o[q.a];d.append(c);let r=document.createElement('div');r.className='ref';r.textContent=q.law+' · '+q.art;d.append(r);review.append(d)});document.getElementById('submit').disabled=true;result.scrollIntoView({behavior:'smooth'});
+}
+document.getElementById('submit').addEventListener('click',finish);
+document.getElementById('reset').addEventListener('click',()=>{answers={};submitted=false;result.style.display='none';document.getElementById('submit').disabled=false;if(document.getElementById('order').value==='random')questions=shuffle(bank);else questions=[...bank];render();window.scrollTo({top:0,behavior:'smooth'})});
+document.getElementById('order').addEventListener('change',()=>{if(submitted)return;questions=document.getElementById('order').value==='random'?shuffle(bank):[...bank];answers={};render()});
+render();
+</script></body></html>
