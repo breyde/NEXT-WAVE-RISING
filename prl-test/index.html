@@ -204,7 +204,7 @@ let answers=answersBySet[blockSets[0].id]??{};
 const quiz=document.getElementById('quiz'),bar=document.getElementById('bar'),progressText=document.getElementById('progressText'),result=document.getElementById('result');
 const modal=document.createElement('div');modal.className='legal-modal';modal.innerHTML='<div class="legal-card" role="dialog" aria-modal="true"><button class="modal-close" aria-label="Cerrar">×</button><div class="eyebrow">TEXTO LEGAL CONSOLIDADO · BOE</div><h2 id="legal-title"></h2><div id="legal-loading" class="legal-loading">Cargando texto íntegro del artículo desde el BOE…</div><article id="legal-content" class="legal-content"></article><p><a id="legal-link" target="_blank" rel="noopener">Abrir el artículo oficial en el BOE</a></p><small>Texto consolidado de carácter informativo. Para efectos jurídicos, consulta la publicación oficial.</small></div>';document.body.append(modal);
 modal.querySelector('.modal-close').onclick=()=>{modal.classList.remove('open');document.getElementById('legal-content').innerHTML=''};
-modal.addEventListener('click',e=>{if(e.target===modal){modal.classList.remove('open');document.getElementById('legal-frame').src='about:blank'}});
+modal.addEventListener('click',e=>{if(e.target===modal){modal.classList.remove('open');document.getElementById('legal-content').innerHTML=''}});
 const legalText={
 "Art. 4":"Definiciones legales: conceptos básicos como prevención, riesgo laboral, daños derivados del trabajo, riesgo grave e inminente, procesos y condiciones de trabajo. Sirve de base para identificar y valorar los riesgos.",
 "Art. 14":"Reconoce el derecho de las personas trabajadoras a una protección eficaz en seguridad y salud y establece el correlativo deber empresarial de protección.",
