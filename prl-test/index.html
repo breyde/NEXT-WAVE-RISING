@@ -158,11 +158,11 @@ function render(){
  heading.innerHTML='<div class="eyebrow">SIMULACRO PRL · 60 HORAS</div><h2>'+moduleNames[Math.min(blockIndex,5)]+'</h2><p class="notice">Bloque '+(blockIndex+1)+' de '+totalBlocks+' · Preguntas '+(blockIndex*10+1)+'–'+(blockIndex*10+qs.length)+' · Contesta las 10 preguntas para corregir y continuar con el siguiente bloque.</p>';quiz.append(heading);
  qs.forEach((q,j)=>{const i=blockIndex*10+j;let card=document.createElement('section');card.className='question';card.id='q'+i;
  let head=document.createElement('div');head.className='qhead';head.innerHTML='<span>PREGUNTA '+(i+1)+'</span><span>'+q.topic+'</span>';card.append(head);
- let title=document.createElement('h2');title.textContent=q.q;card.append(title);
+ let title=document.createElement('h2');title.textContent=(document.getElementById('language')?.value==='gl'?(translations[q.q]||q.q):q.q);card.append(title);
  let opts=document.createElement('div');opts.className='options';
- q.o.forEach((t,k)=>{let lab=document.createElement('label');lab.className='option';let inp=document.createElement('input');inp.type='radio';inp.name='q'+i;inp.value=k;inp.checked=answers[i]===k;inp.addEventListener('change',()=>{answers[i]=k;updateProgress()});let span=document.createElement('span');span.textContent=String.fromCharCode(65+k)+'. '+t;lab.append(inp,span);opts.append(lab)});card.append(opts);
+ q.o.forEach((t,k)=>{let lab=document.createElement('label');lab.className='option';let inp=document.createElement('input');inp.type='radio';inp.name='q'+i;inp.value=k;inp.checked=answers[i]===k;inp.addEventListener('change',()=>{answers[i]=k;updateProgress()});let span=document.createElement('span');span.textContent=String.fromCharCode(65+k)+'. '+(document.getElementById('language')?.value==='gl'?(translations[t]||t):t);lab.append(inp,span);opts.append(lab)});card.append(opts);
  quiz.append(card)});
- document.getElementById('submit').textContent=blockIndex===totalBlocks-1?'Corregir último bloque':'Corregir bloque y continuar';
+ document.getElementById('submit').textContent=document.getElementById('language')?.value==='gl'?(blockIndex===totalBlocks-1?'Corrixir o último bloque':'Corrixir bloque e continuar'):(blockIndex===totalBlocks-1?'Corregir último bloque':'Corregir bloque y continuar');
  document.getElementById('submit').disabled=true;updateProgress();
 }
 function finishBlock(){
@@ -179,10 +179,41 @@ function showFinal(){
  result.style.display='block';const sum=history.reduce((s,x)=>s+x.right,0);result.innerHTML='<div class="eyebrow" style="color:#2457a7">RESULTADO FINAL DEL SIMULACRO</div><div class="score">'+sum+' / '+questions.length+'</div><p>'+Math.round(sum/questions.length*100)+'% de aciertos</p><p>Bloques completados: '+history.length+' de '+totalBlocks+'</p><button id="restart" class="primary">Repetir simulacro</button>';document.getElementById('restart').onclick=()=>{answers={};history=[];blockIndex=0;submitted=false;result.style.display='none';render();window.scrollTo({top:0,behavior:'smooth'})};
 }
 document.getElementById('submit').addEventListener('click',finishBlock);
-document.getElementById('reset').textContent='Reiniciar simulacro';
+document.getElementById('reset').textContent=document.getElementById('language')?.value==='gl'?'Reiniciar simulacro':'Reiniciar simulacro';
 document.getElementById('reset').addEventListener('click',()=>{answers={};history=[];blockIndex=0;submitted=false;result.style.display='none';render();window.scrollTo({top:0,behavior:'smooth'})});
 
 const translations={
+'¿Qué se considera daño derivado del trabajo?':'Que se considera dano derivado do traballo?',
+'¿Qué elementos se valoran conjuntamente para calificar la gravedad de un riesgo?':'Que elementos se valoran conxuntamente para cualificar a gravidade dun risco?',
+'¿Quién tiene el deber de garantizar la seguridad y salud de los trabajadores a su servicio?':'Quen ten o deber de garantir a seguridade e saúde das persoas traballadoras ao seu servizo?',
+'El derecho de los trabajadores a una protección eficaz en seguridad y salud supone:':'O dereito das persoas traballadoras a unha protección eficaz en seguridade e saúde supón:',
+'¿Cuál es uno de los principios generales de la acción preventiva?':'Cal é un dos principios xerais da acción preventiva?',
+'Cuando sea posible, ¿qué tipo de protección debe anteponerse a la individual?':'Cando sexa posible, que tipo de protección debe antepoñerse á individual?',
+'La evaluación de riesgos debe servir de base para:':'A avaliación de riscos debe servir de base para:',
+'¿Cuándo debe realizarse una evaluación de riesgos?':'Cando debe realizarse unha avaliación de riscos?',
+'Los equipos de trabajo deben ser:':'Os equipos de traballo deben ser:',
+'¿Qué debe hacerse con un equipo de trabajo que presente un riesgo grave?':'Que se debe facer cun equipo de traballo que presente un risco grave?',
+'Cuando existen varios puestos o funciones, la información preventiva debe:':'Cando existen varios postos ou funcións, a información preventiva debe:',
+'La formación preventiva de los trabajadores debe ser:':'A formación preventiva das persoas traballadoras debe ser:',
+'¿Quién debe asumir el coste de la formación preventiva?':'Quen debe asumir o custo da formación preventiva?',
+'Al analizar las posibles situaciones de emergencia, el empresario debe:':'Ao analizar as posibles situacións de emerxencia, o empresario debe:',
+'Entre las medidas de emergencia deben contemplarse:':'Entre as medidas de emerxencia deben contemplarse:',
+'¿Qué requisito deben cumplir los suelos de los lugares de trabajo?':'Que requisito deben cumprir os chans dos lugares de traballo?',
+'¿Cómo deben mantenerse las vías de circulación?':'Como deben manterse as vías de circulación?',
+'¿Qué debe hacerse antes de realizar trabajos sin tensión?':'Que se debe facer antes de realizar traballos sen tensión?',
+'¿Quién puede realizar trabajos en tensión?':'Quen pode realizar traballos en tensión?',
+'¿Qué color caracteriza normalmente una señal de prohibición?':'Que cor caracteriza normalmente un sinal de prohibición?',
+'¿Qué debe hacerse si una señal deja de ser necesaria o pierde eficacia?':'Que se debe facer se un sinal deixa de ser necesario ou perde eficacia?',
+'¿Qué medida debe priorizarse para reducir la manipulación manual de cargas?':'Que medida debe priorizarse para reducir a manipulación manual de cargas?',
+'La evaluación de la manipulación manual debe tener en cuenta:':'A avaliación da manipulación manual debe ter en conta:',
+'Antes de elegir un EPI, la empresa debe:':'Antes de elixir un EPI, a empresa debe:',
+'¿Quién debe proporcionar los EPI y reponerlos cuando sea necesario?':'Quen debe proporcionar os EPI e repoñelos cando sexa necesario?',
+'Si la evaluación revela riesgo para la salud por agentes químicos, el empresario debe:':'Se a avaliación revela risco para a saúde por axentes químicos, o empresario debe:',
+'¿Qué información debe consultarse sobre un producto químico peligroso?':'Que información debe consultarse sobre un produto químico perigoso?',
+'¿Quién debe garantizar que los equipos de trabajo sean adecuados?':'Quen debe garantir que os equipos de traballo sexan adecuados?',
+'Cuando el uso de un equipo pueda presentar un riesgo específico, debe:':'Cando o uso dun equipo poida presentar un risco específico, debe:',
+'¿Qué debe facilitar el diseño del puesto con pantalla de visualización?':'Que debe facilitar o deseño do posto con pantalla de visualización?'
+
 '¿Qué se considera daño derivado del trabajo?':'Que se considera dano derivado do traballo?',
 'Una lesión, patología o enfermedad sufrida con motivo u ocasión del trabajo.':'Unha lesión, patoloxía ou enfermidade sufrida con motivo ou ocasión do traballo.',
 '¿Quién tiene el deber de garantizar la seguridad y salud de los trabajadores a su servicio?':'Quen ten o deber de garantir a seguridade e saúde das persoas traballadoras ao seu servizo?',
