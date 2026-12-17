@@ -72,6 +72,10 @@ body{top:0!important}
 #google_translate_element{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important}
 .goog-te-banner-frame,.skiptranslate iframe,.goog-te-gadget,.goog-logo-link{display:none!important}
 body{top:0!important}
+
+.legal-content{max-height:58vh;overflow:auto;padding:16px;background:#fff;border:1px solid #dbe3ee;border-radius:14px;color:#17243a;line-height:1.55;text-align:left}
+.legal-content p{margin:0 0 12px}.legal-content table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse}.legal-content td,.legal-content th{border:1px solid #dbe3ee;padding:6px}.legal-loading{padding:18px;background:#f1f5fb;border-radius:12px;color:#43546b}
+.legal-card small{display:block;color:#66758a;margin-top:8px}
 </style></head>
 <body>
 <header><div class="wrap brand-head notranslate" translate="no"><img class="brand-mark" src="https://raw.githubusercontent.com/breyde/NEXT-WAVE-RISING/main/img/39248.gif" alt="Simulacro PRL" width="640" height="360"><h1>DAVID RIBADULLA CORES</h1><p class="sub">SIMULACRO PRL BÁSICO 60H · XUNTA DE GALICIA</p></div></header>
@@ -198,8 +202,8 @@ const blockSets=[...lawBlockSets,...extraBlockSets,{id:'special',label:'BLOQUE E
 let selectedSet=0,questions=blockSets[0].qs,answersBySet={},historyBySet={};
 let answers=answersBySet[blockSets[0].id]??{};
 const quiz=document.getElementById('quiz'),bar=document.getElementById('bar'),progressText=document.getElementById('progressText'),result=document.getElementById('result');
-const modal=document.createElement('div');modal.className='legal-modal';modal.innerHTML='<div class="legal-card" role="dialog" aria-modal="true"><button class="modal-close" aria-label="Cerrar">×</button><div class="eyebrow">TEXTO LEGAL COMPLETO · BOE</div><h2 id="legal-title"></h2><iframe class="legal-frame" id="legal-frame" title="Texto oficial del artículo"></iframe><p><a id="legal-link" target="_blank" rel="noopener">Abrir el artículo oficial en el BOE</a></p></div>';document.body.append(modal);
-modal.querySelector('.modal-close').onclick=()=>{modal.classList.remove('open');document.getElementById('legal-frame').src='about:blank'};
+const modal=document.createElement('div');modal.className='legal-modal';modal.innerHTML='<div class="legal-card" role="dialog" aria-modal="true"><button class="modal-close" aria-label="Cerrar">×</button><div class="eyebrow">TEXTO LEGAL CONSOLIDADO · BOE</div><h2 id="legal-title"></h2><div id="legal-loading" class="legal-loading">Cargando texto íntegro del artículo desde el BOE…</div><article id="legal-content" class="legal-content"></article><p><a id="legal-link" target="_blank" rel="noopener">Abrir el artículo oficial en el BOE</a></p><small>Texto consolidado de carácter informativo. Para efectos jurídicos, consulta la publicación oficial.</small></div>';document.body.append(modal);
+modal.querySelector('.modal-close').onclick=()=>{modal.classList.remove('open');document.getElementById('legal-content').innerHTML=''};
 modal.addEventListener('click',e=>{if(e.target===modal){modal.classList.remove('open');document.getElementById('legal-frame').src='about:blank'}});
 const legalText={
 "Art. 4":"Definiciones legales: conceptos básicos como prevención, riesgo laboral, daños derivados del trabajo, riesgo grave e inminente, procesos y condiciones de trabajo. Sirve de base para identificar y valorar los riesgos.",
@@ -225,29 +229,52 @@ const legalText={
 "Art. 4":"La regulación concreta depende de la norma indicada en la pregunta. La lectura se ofrece como orientación del artículo citado; consulta el texto consolidado oficial.",
 "Anexo V":"El anexo contiene disposiciones sobre servicios higiénicos y locales de descanso; para iluminación y condiciones ambientales debe consultarse el anexo correspondiente del RD 486/1997."
 };
-function showLegal(q){
+async function showLegal(q){
  const key=q.art, law=q.law;
- document.getElementById('legal-title').textContent=law+' · '+key;
- let text=legalText[key]||'Referencia normativa relacionada con el tema. El resumen es orientativo y no sustituye la lectura del texto legal íntegro.';
- if(law.includes('486/1997')) text='RD 486/1997: establece disposiciones mínimas de seguridad y salud en los lugares de trabajo, incluyendo condiciones constructivas, orden, limpieza, mantenimiento, instalaciones, servicios, iluminación y condiciones ambientales.';
- if(law.includes('614/2001')) text='RD 614/2001: establece disposiciones mínimas para proteger a los trabajadores frente al riesgo eléctrico. La evaluación y los procedimientos de trabajo deben adaptarse a la naturaleza de la instalación y de la intervención.';
- if(law.includes('485/1997')) text='RD 485/1997: regula la señalización de seguridad y salud en el trabajo. La señalización advierte e informa, pero no sustituye las medidas técnicas y organizativas de prevención.';
- if(law.includes('487/1997')) text='RD 487/1997: establece disposiciones mínimas para proteger frente a los riesgos derivados de la manipulación manual de cargas que entrañe riesgos, en particular dorsolumbares.';
- if(law.includes('773/1997')) text='RD 773/1997: regula la utilización por los trabajadores de equipos de protección individual, su elección adecuada, información, formación y condiciones de uso.';
- if(law.includes('374/2001')) text='RD 374/2001: establece disposiciones para proteger frente a riesgos relacionados con agentes químicos durante el trabajo, incluida la evaluación, prevención y vigilancia correspondiente.';
- if(law.includes('1215/1997')) text='RD 1215/1997: establece disposiciones mínimas de seguridad y salud para la utilización por los trabajadores de los equipos de trabajo.';
- if(law.includes('488/1997')) text='RD 488/1997: establece disposiciones mínimas de seguridad y salud relativas al trabajo con equipos que incluyen pantallas de visualización.';
- if(law.includes('3/2007')) text='Ley Orgánica 3/2007: establece el marco de igualdad efectiva de mujeres y hombres y prohíbe la discriminación por razón de sexo, también en el ámbito laboral.';
- if(law.includes('Ley 31/1995')) document.getElementById('legal-link').href='https://www.boe.es/eli/es/l/1995/11/08/31/con';
- else if(law.includes('39/1997')) document.getElementById('legal-link').href='https://www.boe.es/eli/es/rd/1997/01/17/39/con';
- else document.getElementById('legal-link').href='https://www.boe.es/buscar/legislacion.php';
- const articleNumber=key.replace(/^Art\\.\\s*/,'').replace(/\\s+/g,'').toLowerCase();
- const officialUrl=law.includes('Ley 31/1995')?'https://www.boe.es/buscar/act.php?id=BOE-A-1995-24292#a'+articleNumber:'https://www.boe.es/buscar/act.php?id=BOE-A-1997-1853#a'+articleNumber;
+ const title=document.getElementById('legal-title');
+ const content=document.getElementById('legal-content');
+ const loading=document.getElementById('legal-loading');
+ title.textContent=law+' · '+key;
+ content.innerHTML='';
+ loading.textContent='Cargando texto íntegro del artículo desde el BOE…';
+ loading.style.display='block';
+ let id=law.includes('Ley 31/1995')?'BOE-A-1995-24292':law.includes('39/1997')?'BOE-A-1997-1853':null;
+ const articleNumber=key.replace(/^Art\.\s*/,'').trim().toLowerCase().replace(/\s+/g,'');
+ let officialUrl=id==='BOE-A-1995-24292'?'https://www.boe.es/buscar/act.php?id=BOE-A-1995-24292&p=20260409&tn=2':id==='BOE-A-1997-1853'?'https://www.boe.es/buscar/act.php?id=BOE-A-1997-1853&p=20251017&tn=2':'https://www.boe.es/buscar/legislacion.php';
+ if(id && /^\d+(?:bis)?$/.test(articleNumber)){
+  officialUrl='https://www.boe.es/buscar/act.php?id='+id+'&p='+(id==='BOE-A-1995-24292'?'20260409':'20251017')+'&tn=2#a'+articleNumber;
+ }
  document.getElementById('legal-link').href=officialUrl;
- document.getElementById('legal-frame').src=officialUrl;
  modal.classList.add('open');
+ if(!id){loading.textContent='Este contenido no pertenece a una de las dos normas principales. Abre la referencia oficial para consultar el texto íntegro.';return;}
+ try{
+  const base='https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/'+id+'/texto';
+  const indexResponse=await fetch(base+'/indice',{headers:{Accept:'application/json'}});
+  if(!indexResponse.ok)throw new Error('No se pudo consultar el índice del BOE ('+indexResponse.status+')');
+  const index=await indexResponse.json();
+  const data=index.data||index.response?.data||{};
+  const blocks=Array.isArray(data)?data:(data.bloque||data.bloques||[]);
+  const targetTitle='Artículo '+articleNumber.replace('bis',' bis');
+  const block=blocks.find(x=>(x.titulo||'').trim().toLowerCase()===targetTitle.toLowerCase() || (x.id||'').toLowerCase()==='a'+articleNumber);
+  if(!block)throw new Error('El BOE no devolvió el bloque '+targetTitle);
+  const blockResponse=await fetch(base+'/bloque/'+encodeURIComponent(block.id),{headers:{Accept:'application/xml'}});
+  if(!blockResponse.ok)throw new Error('No se pudo descargar el artículo ('+blockResponse.status+')');
+  const xmlText=await blockResponse.text();
+  const xml=new DOMParser().parseFromString(xmlText,'application/xml');
+  if(xml.querySelector('parsererror'))throw new Error('El BOE devolvió un XML no válido');
+  const versions=[...xml.getElementsByTagName('version')];
+  const version=versions[versions.length-1];
+  if(!version)throw new Error('El artículo no contiene texto disponible');
+  const fragment=document.createElement('div');
+  [...version.children].forEach(node=>fragment.append(document.importNode(node,true)));
+  fragment.querySelectorAll('script,iframe,object,embed').forEach(el=>el.remove());
+  content.innerHTML=fragment.innerHTML;
+  content.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer'});
+  loading.style.display='none';
+ }catch(error){
+  loading.textContent='No se ha podido cargar el texto automáticamente desde la API del BOE. Puedes abrir el artículo oficial con el enlace inferior. ('+error.message+')';
+ }
 }
- 
 function current(){return questions}
 function updateProgress(){
  const n=questions.filter((q,i)=>answers[i]!==undefined).length;
