@@ -6,13 +6,13 @@
 <style>
 :root{--bg:#f3f6fb;--card:#fff;--ink:#172338;--muted:#66758b;--blue:#2457a7;--blue2:#eaf1ff;--green:#167344;--greenbg:#e6f6ed;--red:#b42332;--redbg:#fff0f1;--line:#e1e7f0}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
-header{background:linear-gradient(130deg,#101a2b,#1d3d6c);color:white;padding:28px 18px 34px}
-.wrap{max-width:900px;margin:auto} .eyebrow{font-size:.76rem;letter-spacing:.13em;text-transform:uppercase;color:#b9d1ff;font-weight:700}
+header{background:linear-gradient(130deg,#101a2b,#1d3d6c);color:white;padding:clamp(14px,3vw,28px) 14px 34px}
+.wrap{max-width:900px;margin:auto;text-align:center} .eyebrow{font-size:.76rem;letter-spacing:.13em;text-transform:uppercase;color:#b9d1ff;font-weight:700}
 h1{font-size:clamp(1.7rem,5vw,2.5rem);line-height:1.12;margin:8px 0}.sub{color:#d6e2f5;max-width:650px}
-main{max-width:900px;margin:-16px auto 50px;padding:0 14px}
+main{width:100%;max-width:900px;margin:-16px auto 50px;padding:0 clamp(10px,3vw,18px);overflow-wrap:anywhere}
 .panel,.question,.result{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 5px 20px #1a31500a}
-.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
-select,button{font:inherit;border-radius:10px;padding:11px 14px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;text-align:center}.controls>div{flex:1 1 100%;text-align:center}.controls label{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+select,button{font:inherit;max-width:100%;min-width:0;border-radius:10px;padding:11px 14px;border:1px solid var(--line);background:#fff;color:var(--ink)}
 button{cursor:pointer;font-weight:700}.primary{background:var(--blue);color:white;border-color:var(--blue)}button:disabled{opacity:.5;cursor:not-allowed}
 .progress{height:8px;background:#e8edf5;border-radius:99px;overflow:hidden;margin-top:14px}.bar{height:100%;width:0;background:#4b83dc;transition:width .2s}
 .qhead{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:.85rem;font-weight:700}
@@ -25,13 +25,13 @@ button{cursor:pointer;font-weight:700}.primary{background:var(--blue);color:whit
 .correct{color:var(--green);background:var(--greenbg);border-radius:8px;padding:7px 10px;display:block;margin:5px 0;font-weight:650}
 .wrong{color:var(--red);background:var(--redbg);border-radius:8px;padding:7px 10px;display:block;margin:5px 0;text-decoration:line-through}
 .neutral{color:var(--muted);font-size:.9rem}.notice{font-size:.88rem;color:var(--muted);line-height:1.5}
-@media(min-width:650px){.question{padding:22px}.options{grid-template-columns:1fr 1fr}}
+@media(min-width:650px){.question{padding:22px}.options{grid-template-columns:1fr 1fr}}@media(max-width:520px){.panel,.question,.result{padding:13px;border-radius:13px}.option{padding:10px}.actions button{flex:1 1 100%}.qhead{font-size:.76rem}}
 </style></head>
 <body>
 <header><div class="wrap"><div class="eyebrow">Preparación · PRL 60 horas</div><h1>Simulacro de Prevención de Riesgos Laborales</h1><p class="sub">Formato tipo test de cuatro alternativas, una sola respuesta válida y revisión completa al entregar.</p></div></header>
 <main>
 <section class="panel">
- <div class="controls"><div><strong id="count">30 preguntas</strong><div class="notice">Simulacro inicial · selección de artículos de ambas normas</div></div><label class="notice">Orden <select id="order"><option value="fixed">Por bloques</option><option value="random">Aleatorio</option></select></label></div>
+ <div class="controls"><div><strong id="count">30 preguntas</strong><div class="notice">Simulacro inicial · selección de artículos de ambas normas</div></div><label class="notice">Idioma <select id="lang"><option value="es">Castellano</option><option value="gl">Galego</option></select></label><label class="notice">Bloque <select id="block"><option value="0">Bloque 1 · 1–10</option><option value="1">Bloque 2 · 11–20</option><option value="2">Bloque 3 · 21–30</option></select></label></div>
  <div class="progress"><div class="bar" id="bar"></div></div><p class="notice" id="progressText">0 de 30 respondidas</p>
 </section>
 <div id="quiz"></div>
@@ -73,7 +73,7 @@ const bank = [
 {law:'RD 39/1997',art:'Art. 3',topic:'Evaluación',q:'La evaluación de riesgos debe proporcionar al empresario información para:',o:['Decidir sobre la necesidad de adoptar medidas preventivas y, en tal caso, sobre el tipo de medidas.','Sustituir la formación de los trabajadores.','Evitar la consulta a los representantes.','Eliminar la vigilancia de la salud.'],a:0}
 ];
 const quiz=document.getElementById('quiz'),bar=document.getElementById('bar'),progressText=document.getElementById('progressText'),result=document.getElementById('result');
-let questions=[...bank],answers={},submitted=false;
+let blockIndex=0,lang='es',questions=bank.slice(0,10),answers={},submitted=false;
 function shuffle(a){let x=[...a];for(let i=x.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x}
 function render(){
  quiz.innerHTML='';questions.forEach((q,i)=>{let card=document.createElement('section');card.className='question';card.id='q'+i;
@@ -85,12 +85,14 @@ function render(){
  updateProgress()
 }
 function updateProgress(){let n=Object.keys(answers).length;bar.style.width=(n/questions.length*100)+'%';progressText.textContent=n+' de '+questions.length+' respondidas'}
-function finish(){if(submitted)return;submitted=true;let right=0,blank=0;questions.forEach((q,i)=>{if(answers[i]===undefined)blank++;else if(answers[i]===q.a)right++});let wrong=questions.length-right-blank;let pct=Math.round(right/questions.length*100);
+function finish(){if(submitted)return;if(Object.keys(answers).length<questions.length){alert(lang==='gl'?'Responde todas as preguntas antes de corrixir.':'Contesta todas las preguntas antes de corregir.');return}submitted=true;let right=0,blank=0;questions.forEach((q,i)=>{if(answers[i]===undefined)blank++;else if(answers[i]===q.a)right++});let wrong=questions.length-right-blank;let pct=Math.round(right/questions.length*100);
  result.style.display='block';result.innerHTML='<div class="eyebrow" style="color:#2457a7">Resultado del simulacro</div><div class="score">'+right+' / '+questions.length+'</div><p><strong>'+pct+'%</strong> de aciertos · '+wrong+' fallos · '+blank+' sin contestar</p><p class="notice">Revisión de respuestas: verde = correcta; rojo tachado = respuesta marcada incorrectamente.</p><div id="review"></div>';
  const review=result.querySelector('#review');questions.forEach((q,i)=>{let d=document.createElement('div');d.className='review-item';let h=document.createElement('h3');h.textContent=(i+1)+'. '+q.q;d.append(h);let your=document.createElement('p');your.className='neutral';your.textContent='Tu respuesta: '+(answers[i]===undefined?'Sin contestar':String.fromCharCode(65+answers[i])+'. '+q.o[answers[i]]);d.append(your);if(answers[i]!==q.a){let w=document.createElement('span');w.className='wrong';w.textContent=answers[i]===undefined?'No contestada':String.fromCharCode(65+answers[i])+'. '+q.o[answers[i]];d.append(w)}let c=document.createElement('span');c.className='correct';c.textContent='Correcta: '+String.fromCharCode(65+q.a)+'. '+q.o[q.a];d.append(c);let r=document.createElement('div');r.className='ref';r.textContent=q.law+' · '+q.art;d.append(r);review.append(d)});document.getElementById('submit').disabled=true;result.scrollIntoView({behavior:'smooth'});
 }
 document.getElementById('submit').addEventListener('click',finish);
-document.getElementById('reset').addEventListener('click',()=>{answers={};submitted=false;result.style.display='none';document.getElementById('submit').disabled=false;if(document.getElementById('order').value==='random')questions=shuffle(bank);else questions=[...bank];render();window.scrollTo({top:0,behavior:'smooth'})});
-document.getElementById('order').addEventListener('change',()=>{if(submitted)return;questions=document.getElementById('order').value==='random'?shuffle(bank):[...bank];answers={};render()});
+function setBlock(n){blockIndex=Number(n);questions=bank.slice(blockIndex*10,Math.min((blockIndex+1)*10,bank.length));answers={};submitted=false;result.style.display='none';document.getElementById('submit').disabled=false;render();window.scrollTo({top:0,behavior:'smooth'})}
+document.getElementById('reset').addEventListener('click',()=>setBlock(blockIndex));
+document.getElementById('block').addEventListener('change',e=>setBlock(e.target.value));
+document.getElementById('lang').addEventListener('change',e=>{lang=e.target.value;document.documentElement.lang=lang;});
 render();
 </script></body></html>
