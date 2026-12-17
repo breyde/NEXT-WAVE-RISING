@@ -242,15 +242,19 @@ const translations={
 const glUI={ 'Corregir bloque y continuar':'Corrixir bloque e continuar','Corregir último bloque':'Corrixir o último bloque','Continuar al siguiente bloque':'Continuar ao seguinte bloque','Ver resultado final':'Ver resultado final','Reiniciar simulacro':'Reiniciar simulacro','CORRECCIÓN DEL BLOQUE':'CORRECCIÓN DO BLOQUE','LECTURA DE REFERENCIA':'LECTURA DE REFERENCIA','Leer artículo':'Ler artigo','SIMULACRO PRL · 60 HORAS':'SIMULACRO PRL · 60 HORAS','PREGUNTA':'PREGUNTA','de aciertos':'de acertos','de fallos':'de erros'};
 function applyLanguage(){
  const glMode=document.getElementById('language').value==='gl';
+ const sel=document.getElementById('block-select');if(sel){[...sel.options].forEach((o,i)=>{const b=blockSets[i];o.textContent=glMode?(i===blockSets.length-1?'BLOQUE ESPECIAL · Temas prioritarios ('+b.qs.length+' preguntas)':'Bloque '+(i+1)+' · Preguntas '+(i*10+1)+'–'+(i*10+b.qs.length)):(b.label)});}
+ document.getElementById('submit').textContent=glMode?'Enviar á corrección':'Enviar a corrección';
+ document.getElementById('reset').textContent=glMode?'Reiniciar bloque':'Reiniciar bloque';
  document.documentElement.lang=glMode?'gl':'es';
  document.querySelector('.brand-head .sub').textContent=glMode?'SIMULACRO PRL BÁSICO 60H · XUNTA DE GALICIA':'SIMULACRO PRL BÁSICO 60H · XUNTA DE GALICIA';
- document.getElementById('count-note').textContent=glMode?'27 artigos · 3 preguntas por artigo · bloques de 10':'27 artículos · 3 preguntas por artículo · bloques de 10';
+ document.getElementById('count-note').textContent=glMode?'Bloques de 10 preguntas e un bloque especial de temas prioritarios':'Bloques de 10 preguntas y un bloque especial de temas prioritarios';
  render();
 }
-document.getElementById('language').addEventListener('change',()=>{render();});
+document.getElementById('language').addEventListener('change',()=>{applyLanguage();});
 
 
 const blockSelect=document.getElementById('block-select');blockSets.forEach((b,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=b.label;blockSelect.append(o)});
 document.getElementById('count').textContent=normalQuestions.length+' preguntas + '+specialQuestions.length+' especiales';
+
 render();
 </script></body></html>
