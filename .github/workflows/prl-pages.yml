@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'prl-test/**'
-      - '.github/workflows/prl-pages.yml'
   workflow_dispatch:
 
 permissions:
