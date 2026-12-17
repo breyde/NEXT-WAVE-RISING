@@ -34,12 +34,26 @@ button{cursor:pointer;font-weight:700}.primary{background:var(--blue);color:whit
 @keyframes helmetFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(-1.5deg)}}
 @keyframes helmetGlow{0%,100%{filter:drop-shadow(0 0 0 rgba(255,146,45,0))}50%{filter:drop-shadow(0 0 10px rgba(255,146,45,.55))}}
 .ref{display:block;margin:12px 0 0;padding:9px 11px;border-left:3px solid #9ab5dc;background:#f6f8fc;border-radius:6px;color:#52637b;font-size:.82rem;line-height:1.45;font-family:system-ui,sans-serif}
-.legal-frame{display:block;width:100%;height:min(62vh,650px);border:1px solid #dce4ef;border-radius:10px;background:white}\n</style></head>
+.legal-frame{display:block;width:100%;height:min(62vh,650px);border:1px solid #dce4ef;border-radius:10px;background:white}\n
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+main,.panel,.controls,.controls>label{min-width:0;max-width:100%}
+.controls{width:100%}
+.controls label[for="block-select"]{flex:1 1 100%;width:100%;display:flex;flex-direction:column;align-items:stretch;gap:6px}
+#block-select{display:block;width:100%;max-width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#block-select option{max-width:100%;white-space:normal}
+.controls label[for="language"]{flex:1 1 100%;width:100%}
+#language{max-width:100%}
+@media(max-width:520px){.controls label[for="block-select"]{font-size:.9rem}#block-select{font-size:.92rem;padding:10px 34px 10px 10px}}
+#google_translate_element{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important}
+.goog-te-banner-frame,.goog-te-gadget,.goog-logo-link{display:none!important}
+body{top:0!important}
+</style></head>
 <body>
 <header><div class="wrap brand-head"><svg class="brand-mark" viewBox="0 0 180 170" role="img" aria-label="Casco de seguridad"><path d="M28 80 Q28 25 90 14 Q152 25 152 80 L164 91 L158 105 L22 105 L16 91Z" fill="#174c91" stroke="#071a33" stroke-width="5"/><path d="M48 33 L55 74 M77 18 L80 67 M103 18 L100 67 M132 33 L125 74" stroke="#f08b28" stroke-width="7"/><path d="M42 83 L138 83 L135 95 L45 95Z" fill="#f08b28"/><path d="M34 106 Q42 151 90 163 Q138 151 146 106 L128 111 Q120 139 90 148 Q60 139 52 111Z" fill="#f08b28" stroke="#071a33" stroke-width="5"/><path d="M49 111 Q58 139 90 149 L90 113Z" fill="#fff"/><path d="M91 113 L131 111 Q122 139 91 149Z" fill="#e7eef8"/></svg><h1>DAVID RIBADULLA CORES</h1><p class="sub">SIMULACRO PRL BÁSICO 60H · XUNTA DE GALICIA</p></div></header>
+<div id="google_translate_element" aria-hidden="true"></div>
 <main>
 <section class="panel">
- <div class="controls"><div><strong id="count">Examen PRL 60h</strong><div class="notice" id="count-note">Bloques de 10 + bloque especial de temas prioritarios</div></div><label class="notice" for="block-select">Bloque <select id="block-select"></select></label><label class="notice" for="language">Idioma <select id="language"><option value="es">Castellano</option><option value="gl">Galego</option></select></label></div>
+ <div class="controls"><div><strong id="count">Examen PRL 60h</strong><div class="notice" id="count-note">Bloques de 10 + bloque especial de temas prioritarios</div></div><label class="notice" for="block-select">Bloque <select id="block-select"></select></label><label class="notice" for="language">Idioma <select id="language"><option value="es">🇪🇸 Castellano</option><option value="gl">🇬🇦 Galego</option></select></label></div>
  <div class="progress"><div class="bar" id="bar"></div></div><p class="notice" id="progressText">0 respondidas neste bloque</p>
 </section>
 <div id="quiz"></div>
@@ -48,6 +62,9 @@ button{cursor:pointer;font-weight:700}.primary{background:var(--blue);color:whit
 <p class="notice">Material de práctica. La referencia de cada pregunta identifica la norma y el artículo utilizado. Para estudiar, contrasta siempre el texto consolidado y la publicación oficial del BOE.</p>
 </main>
 <script>
+function googleTranslateElementInit(){try{new google.translate.TranslateElement({pageLanguage:"es",includedLanguages:"gl",autoDisplay:false},"google_translate_element");}catch(e){}}
+function setPageLanguage(code){const combo=document.querySelector(".goog-te-combo");if(!combo)return;combo.value=code==="gl"?"gl":"";combo.dispatchEvent(new Event("change"));}
+function reapplyPageLanguage(){if(document.getElementById("language")?.value==="gl")setTimeout(()=>setPageLanguage("gl"),300);}
 const bank = [
 {law:'Ley 31/1995',art:'Art. 4',topic:'Definiciones',q:'A efectos de la Ley 31/1995, ¿qué se entiende por riesgo laboral?',o:['La posibilidad de que un trabajador sufra un daño derivado del trabajo.','Cualquier daño que ya se haya producido.','La ausencia de medidas de emergencia.','La probabilidad de que se produzca únicamente un accidente mortal.'],a:0},
 {law:'Ley 31/1995',art:'Art. 4',topic:'Definiciones',q:'¿Qué elementos se valoran conjuntamente para calificar la gravedad de un riesgo?',o:['La antigüedad y la categoría profesional.','La probabilidad del daño y la severidad del mismo.','El coste económico y la duración de la jornada.','El número de trabajadores y el tamaño del centro.'],a:1},
@@ -297,12 +314,15 @@ function applyLanguage(){
  document.querySelector('.brand-head .sub').textContent=glMode?'SIMULACRO PRL BÁSICO 60H · XUNTA DE GALICIA':'SIMULACRO PRL BÁSICO 60H · XUNTA DE GALICIA';
  document.getElementById('count-note').textContent=glMode?'3 preguntas por artigo nas dúas normas; bloques de 10 e bloque especial':'3 preguntas por artículo en las dos normas; bloques de 10 y bloque especial';
  render();
+ reapplyPageLanguage();
 }
-document.getElementById('language').addEventListener('change',()=>{applyLanguage();});
+document.getElementById('language').addEventListener('change',()=>{applyLanguage();setTimeout(()=>setPageLanguage(document.getElementById('language').value),700);});
 
 
 const blockSelect=document.getElementById('block-select');blockSets.forEach((b,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=b.label;blockSelect.append(o)});
 document.getElementById('count').textContent=normalQuestions.length+' preguntas legales + '+retainedExtras.length+' complementarias + '+specialQuestions.length+' especiales';
 
 render();
-</script></body></html>
+</script>
+<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" async></script>
+</body></html>
