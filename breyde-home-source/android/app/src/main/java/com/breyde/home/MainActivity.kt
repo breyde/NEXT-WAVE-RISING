@@ -533,6 +533,7 @@ private fun SettingsPanel(
 }
 
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun ColumnScope.ReorderableDeviceGrid(
     devices: List<Device>,
@@ -545,10 +546,11 @@ private fun ColumnScope.ReorderableDeviceGrid(
 ) {
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     var gridCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var draggedId by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val arrangingNow by rememberUpdatedState(arranging)
+    val latestDevices by rememberUpdatedState(devices)
 
-    // Fixed columns, but no fixed row count: LazyVerticalGrid measures each
-    // row from the actual height of its tallest device card.
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns.coerceIn(1, 3)),
         state = gridState,
@@ -566,27 +568,30 @@ private fun ColumnScope.ReorderableDeviceGrid(
                 animationSpec = infiniteRepeatable(tween(190, easing = LinearEasing), RepeatMode.Reverse),
                 label = "wobble-angle"
             )
+            val isDragged = draggedId == d.id
             Box(
-                Modifier.onGloballyPositioned { itemCoordinates = it }
+                Modifier.animateItemPlacement(tween(durationMillis = 230, easing = FastOutSlowInEasing))
+                    .onGloballyPositioned { itemCoordinates = it }
                     .graphicsLayer {
-                        shadowElevation = if (arranging) 18f else 0f
-                        rotationZ = if (arranging) wobbleAngle else 0f
+                        translationX = if (isDragged) dragOffset.x else 0f
+                        translationY = if (isDragged) dragOffset.y else 0f
+                        shadowElevation = if (isDragged) 34f else if (arranging) 12f else 0f
+                        scaleX = if (isDragged) 1.045f else 1f
+                        scaleY = if (isDragged) 1.045f else 1f
+                        rotationZ = if (isDragged) 0f else if (arranging) wobbleAngle else 0f
                     }
-                    .pointerInput(d.id) {
+                    .zIndex(if (isDragged) 10f else 0f)
+                    .pointerInput(d.id, arranging) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-
-                            // Enter arrange mode only after a continuous 5-second
-                            // hold. Moving or lifting the finger cancels the hold.
                             if (!arrangingNow) {
                                 val holdCancelled = withTimeoutOrNull(5000L) {
                                     while (true) {
                                         val event = awaitPointerEvent()
-                                        val change = event.changes.firstOrNull()
-                                            ?: return@withTimeoutOrNull true
-                                        if (!change.pressed ||
-                                            (change.position - down.position).getDistance() > viewConfiguration.touchSlop
-                                        ) return@withTimeoutOrNull true
+                                        val change = event.changes.firstOrNull() ?: return@withTimeoutOrNull true
+                                        if (!change.pressed || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                            return@withTimeoutOrNull true
+                                        }
                                     }
                                     true
                                 }
@@ -594,13 +599,15 @@ private fun ColumnScope.ReorderableDeviceGrid(
                                 onStartArrange()
                             }
 
-                            // Track the tile under the finger and commit one reorder
-                            // when the user releases. This avoids repeated list mutations
-                            // while the LazyVerticalGrid is still laying out.
-                            var dropTargetId: String? = null
+                            draggedId = d.id
+                            dragOffset = androidx.compose.ui.geometry.Offset.Zero
+                            var lastTargetId: String? = d.id
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull() ?: break
+                                if (!change.pressed) break
+                                val delta = change.position - down.position
+                                dragOffset = delta
                                 val grid = gridCoordinates
                                 val item = itemCoordinates
                                 if (grid != null && item != null) {
@@ -610,20 +617,29 @@ private fun ColumnScope.ReorderableDeviceGrid(
                                             point.y >= info.offset.y && point.y <= info.offset.y + info.size.height
                                     }
                                     val targetId = target?.key?.toString()
-                                    if (targetId != null && targetId != d.id) dropTargetId = targetId
-                                }
-                                if (!change.pressed) {
-                                    dropTargetId?.let { onMove(d.id, it) }
-                                    break
+                                    if (targetId != null && targetId != lastTargetId && latestDevices.any { it.id == targetId }) {
+                                        onMove(d.id, targetId)
+                                        lastTargetId = targetId
+                                    }
                                 }
                                 change.consume()
                             }
+                            draggedId = null
+                            dragOffset = androidx.compose.ui.geometry.Offset.Zero
                         }
                     }
             ) {
-                DeviceCard(d, onEdit = { onEdit(d) }, onToggle = { code, value -> onToggle(d, code, value) })
+                DeviceCard(d, onEdit = { if (!arrangingNow) onEdit(d) }, onToggle = { code, value -> if (!arrangingNow) onToggle(d, code, value) })
                 if (arranging) {
-                    Surface(color = Accent.copy(alpha = 0.08f), shape = RoundedCornerShape(18.dp), modifier = Modifier.matchParentSize()) {}
+                    Surface(
+                        color = if (isDragged) Accent.copy(alpha = 0.13f) else Accent.copy(alpha = 0.035f),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.matchParentSize().border(
+                            width = if (isDragged) 2.dp else 1.dp,
+                            color = if (isDragged) Accent.copy(alpha = 0.9f) else Accent.copy(alpha = 0.18f),
+                            shape = RoundedCornerShape(18.dp)
+                        )
+                    ) {}
                 }
             }
         }
