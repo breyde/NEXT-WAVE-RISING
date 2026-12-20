@@ -384,7 +384,8 @@ async function mergeWeeklyPublicIntoSubmissions() {
 
   const finalRows = [...queue, ...additions].map(item => {
     const publicMatch = matchedPublicByQueueId.get(item.id) || {};
-    const data = { ...Object.fromEntries(Object.entries(publicMatch).filter(([key]) => key !== "id")), ...Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id")) };
+    const itemData = item.data && typeof item.data === "object" ? item.data : Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id"));
+    const data = { ...Object.fromEntries(Object.entries(publicMatch).filter(([key]) => key !== "id")), ...itemData };
     const publicDateIsOld = isBeforeCutoff(publicMatch);
     if (isBeforeCutoff(data) || publicDateIsOld) {
       data.timestamp = now;
