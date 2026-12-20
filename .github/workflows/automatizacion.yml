@@ -41,6 +41,7 @@ on:
           - queue_to_active
           - queue_append_active
           - featured_to_queue
+          - merge_weekly_public_into_submissions
           - annual_to_monthly
         default: none
 
