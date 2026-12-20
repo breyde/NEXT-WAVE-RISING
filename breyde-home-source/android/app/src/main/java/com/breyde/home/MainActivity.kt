@@ -3,6 +3,7 @@ package com.breyde.home
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -446,9 +447,19 @@ private fun ColumnScope.ReorderableDeviceGrid(
     ) {
         items(devices, key = { it.id }) { d ->
             var itemCoordinates by remember(d.id) { mutableStateOf<LayoutCoordinates?>(null) }
+            val wobbleTransition = rememberInfiniteTransition(label = "device-wobble")
+            val wobbleAngle by wobbleTransition.animateFloat(
+                initialValue = -1.1f,
+                targetValue = 1.1f,
+                animationSpec = infiniteRepeatable(tween(190, easing = LinearEasing), RepeatMode.Reverse),
+                label = "wobble-angle"
+            )
             Box(
                 Modifier.onGloballyPositioned { itemCoordinates = it }
-                    .graphicsLayer { if (arranging) { shadowElevation = 18f; rotationZ = 1f } }
+                    .graphicsLayer {
+                        shadowElevation = if (arranging) 18f else 0f
+                        rotationZ = if (arranging) wobbleAngle else 0f
+                    }
                     .pointerInput(d.id) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false)
