@@ -6,6 +6,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.location.Geocoder
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -58,6 +62,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 private val Ink = Color(0xFFF1F7FF)
 private val Muted = Color(0xFFA8B5C9)
@@ -81,7 +86,7 @@ private val types = listOf(
 )
 private val iconNames = listOf("Automático", "💡 Luz", "🔌 Enchufe", "🌡️ Termostato", "🚘 Coche", "🌀 Ventilador", "🔒 Cerradura", "🪟 Persiana", "📷 Cámara", "🚨 Alarma", "💧 Agua", "🌱 Sensor", "📺 TV", "🔊 Altavoz", "⚡ Energía", "🏠 Casa")
 
-data class WeatherSnapshot(val temperature: Double, val feelsLike: Double, val humidity: Int, val wind: Double, val precipitation: Double, val code: Int)
+data class WeatherSnapshot(val temperature: Double, val feelsLike: Double, val humidity: Int, val wind: Double, val precipitation: Double, val code: Int, val place: String)
 
 data class Device(
     val id: String, val name: String, val room: String, val online: Boolean,
@@ -141,7 +146,7 @@ fun HomeApp() {
     var weather by remember { mutableStateOf<WeatherSnapshot?>(null) }
     var weatherLoading by remember { mutableStateOf(false) }
     var weatherError by remember { mutableStateOf("") }
-    val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
+    val fusedLocationClient = remember { LocationServices.getFusedLocationProviderClient(context) }
 
     fun loadWeatherAt(location: Location) {
         weatherLoading = true
@@ -153,18 +158,34 @@ fun HomeApp() {
                         "&longitude=" + location.longitude +
                         "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&timezone=auto"
                     val connection = URL(endpoint).openConnection() as HttpURLConnection
-                    connection.connectTimeout = 12000
-                    connection.readTimeout = 15000
-                    val raw = connection.inputStream.bufferedReader().use { it.readText() }
-                    connection.disconnect()
-                    val current = JSONObject(raw).getJSONObject("current")
-                    WeatherSnapshot(current.optDouble("temperature_2m"), current.optDouble("apparent_temperature"),
-                        current.optInt("relative_humidity_2m"), current.optDouble("wind_speed_10m"),
-                        current.optDouble("precipitation"), current.optInt("weather_code"))
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 20000
+                    try {
+                        val responseCode = connection.responseCode
+                        val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
+                        val raw = stream.bufferedReader().use { it.readText() }
+                        if (responseCode !in 200..299) throw IllegalStateException("Open-Meteo HTTP $responseCode: $raw")
+                        val root = JSONObject(raw)
+                        val current = root.optJSONObject("current") ?: throw IllegalStateException("La respuesta meteorológica no contiene datos actuales")
+                        val temperature = current.optDouble("temperature_2m", Double.NaN)
+                        if (!temperature.isFinite()) throw IllegalStateException("Temperatura no disponible")
+                        val place = try {
+                            @Suppress("DEPRECATION")
+                            val address = Geocoder(context, Locale.getDefault()).getFromLocation(location.latitude, location.longitude, 1)?.firstOrNull()
+                            listOfNotNull(address?.locality, address?.subAdminArea, address?.adminArea).distinct().take(2).joinToString(", ").ifBlank {
+                                "%.4f, %.4f".format(Locale.US, location.latitude, location.longitude)
+                            }
+                        } catch (_: Exception) {
+                            "%.4f, %.4f".format(Locale.US, location.latitude, location.longitude)
+                        }
+                        WeatherSnapshot(temperature, current.optDouble("apparent_temperature", temperature),
+                            current.optInt("relative_humidity_2m"), current.optDouble("wind_speed_10m"),
+                            current.optDouble("precipitation"), current.optInt("weather_code"), place)
+                    } finally { connection.disconnect() }
                 }
                 weather = result
-            } catch (_: Exception) {
-                weatherError = "No se pudo cargar el tiempo. Comprueba la conexión e inténtalo de nuevo."
+            } catch (e: Exception) {
+                weatherError = "No se pudo cargar el tiempo: ${e.message ?: "error de red"}"
             }
             weatherLoading = false
         }
@@ -174,27 +195,40 @@ fun HomeApp() {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (!fine && !coarse) {
-            weatherError = "Necesito permiso de ubicación para mostrar el tiempo de donde estás."
+            weatherLoading = false
+            weatherError = "Falta el permiso de ubicación. Pulsa usar mi ubicación y acepta el permiso."
             return
         }
+        weatherLoading = true
+        weatherError = ""
         try {
-            val provider = if (fine && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                locationManager.getCurrentLocation(provider, null, context.mainExecutor) { location ->
-                    if (location != null) loadWeatherAt(location)
-                    else weatherError = "No se pudo obtener tu ubicación. Activa la ubicación del móvil y vuelve a intentarlo."
+            val token = CancellationTokenSource()
+            fusedLocationClient.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, token.token)
+                .addOnSuccessListener { location ->
+                    if (location != null) {
+                        loadWeatherAt(location)
+                    } else {
+                        fusedLocationClient.lastLocation
+                            .addOnSuccessListener { last ->
+                                val fresh = last != null && System.currentTimeMillis() - last.time < 15 * 60 * 1000
+                                if (fresh && last != null) loadWeatherAt(last)
+                                else { weatherLoading = false; weatherError = "El móvil no ha entregado una ubicación reciente. Activa ubicación y Wi‑Fi y vuelve a actualizar." }
+                            }
+                            .addOnFailureListener { ex -> weatherLoading = false; weatherError = "Error al leer la última ubicación: ${ex.message}" }
+                    }
                 }
-            } else {
-                @Suppress("DEPRECATION")
-                val location = locationManager.getLastKnownLocation(provider)
-                if (location != null) loadWeatherAt(location)
-                else weatherError = "Activa la ubicación del móvil y vuelve a intentarlo."
-            }
-        } catch (_: Exception) {
-            weatherError = "No se pudo acceder a la ubicación del móvil."
+                .addOnFailureListener { ex ->
+                    weatherLoading = false
+                    weatherError = "No se pudo obtener la ubicación del móvil: ${ex.message}"
+                }
+        } catch (e: SecurityException) {
+            weatherLoading = false
+            weatherError = "Android ha bloqueado el permiso de ubicación. Revísalo en Ajustes de la aplicación."
+        } catch (e: Exception) {
+            weatherLoading = false
+            weatherError = "Error de ubicación: ${e.message}"
         }
     }
-
     val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result.values.any { it }) requestWeatherLocation()
         else weatherError = "Permiso de ubicación denegado. Puedes activarlo en los ajustes del móvil."
@@ -336,10 +370,6 @@ fun HomeApp() {
     }
 
     LaunchedEffect(Unit) { updateWeather() }
-
-    LaunchedEffect(Unit) {
-        updateWeather()
-    }
 
     val visibleRaw = when (selectedTab) {
         "Home" -> emptyList()
@@ -595,7 +625,7 @@ private fun WeatherPanel(weather: WeatherSnapshot?, loading: Boolean, error: Str
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("UBICACIÓN ACTUAL", fontSize = 10.sp, color = Accent, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                        Text("Tiempo local", fontSize = 13.sp, color = Muted)
+                        Text(weather?.place ?: "Esperando ubicación del móvil", fontSize = 13.sp, color = Muted)
                     }
                     IconButton(onClick = onRefresh, enabled = !loading) { Icon(Icons.Default.Refresh, "Actualizar tiempo", tint = Accent) }
                 }
@@ -1080,9 +1110,9 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
                     }
                 }
             }
+            ElectricalReadout(d.status)
         }
     }
-    ElectricalReadout(d.status)
     }
 }
 
@@ -1234,42 +1264,55 @@ private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?
             }
         }
     }
-    ElectricalReadout(d.status)
+    ElectricalReadout(d.status, Modifier.fillMaxWidth(scale).padding(top = 4.dp))
 }
 
 @Composable
-private fun ElectricalReadout(status: JSONArray) {
-    fun read(keys: List<String>): String? {
+private fun ElectricalReadout(status: JSONArray, modifier: Modifier = Modifier) {
+    data class Metric(val label: String, val value: Double, val unit: String, val digits: Int)
+    val metrics = remember(status.toString()) {
+        val result = mutableListOf<Metric>()
+        val definitions = listOf(
+            Triple("cur_voltage", "V", 1),
+            Triple("cur_power", "W", 1),
+            Triple("cur_current", "A", 3)
+        )
         for (i in 0 until status.length()) {
             val item = status.optJSONObject(i) ?: continue
-            val code = item.optString("code").lowercase()
-            if (keys.any { code == it || code.contains(it) }) {
-                val value = item.opt("value")
-                if (value is Number) return value.toString()
+            val code = item.optString("code").lowercase(Locale.ROOT)
+            val definition = definitions.firstOrNull { it.first == code } ?: continue
+            val raw = when (val v = item.opt("value")) {
+                is Number -> v.toDouble()
+                is String -> v.toDoubleOrNull()
+                else -> null
+            } ?: continue
+            val scaled = when (code) {
+                "cur_voltage" -> raw / 10.0
+                "cur_power" -> raw / 10.0
+                "cur_current" -> raw / 1000.0
+                else -> raw
             }
+            if (!scaled.isFinite() || scaled < 0.0) continue
+            result.add(Metric(definition.first, scaled, definition.second, if (definition.second == "A") 2 else 1))
         }
-        return null
+        result.distinctBy { it.label }
     }
-    val volts = read(listOf("voltage", "volt", "cur_voltage"))
-    val watts = read(listOf("power", "watts", "cur_power"))
-    val amps = read(listOf("current", "cur_current", "electric_current"))
-    if (volts == null && watts == null && amps == null) return
+    if (metrics.isEmpty()) return
     Surface(
-        color = Color(0xFF202D43),
-        shape = RoundedCornerShape(13.dp),
-        modifier = Modifier.fillMaxWidth().padding(top = 7.dp)
+        color = Color(0x99202D43),
+        shape = RoundedCornerShape(7.dp),
+        modifier = modifier
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            if (volts != null) ElectricalValue("VOLTAJE", volts + " V")
-            if (watts != null) ElectricalValue("CONSUMO", watts + " W")
-            if (amps != null) ElectricalValue("CORRIENTE", amps + " A")
+        Row(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            metrics.forEachIndexed { index, metric ->
+                if (index > 0) Text(" · ", color = Muted.copy(alpha = 0.55f), fontSize = 9.sp)
+                Text("${String.format(Locale.US, "%.${metric.digits}f", metric.value)} ${metric.unit}",
+                    color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            }
         }
     }
 }
-
 @Composable
 private fun ElectricalValue(label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
