@@ -9,6 +9,18 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.awaitEachGesture
+import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.ui.input.pointer.consume
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -91,7 +103,29 @@ fun HomeApp() {
     var selectedTab by remember { mutableStateOf("Home") }
     var showSettings by remember { mutableStateOf(apiKey.isBlank()) }
     var editing by remember { mutableStateOf<Device?>(null) }
+    var gridColumns by remember { mutableIntStateOf(prefs.getInt("grid_columns", 2).coerceIn(1, 3)) }
+    var arranging by remember { mutableStateOf(false) }
+    var orderJson by remember { mutableStateOf(JSONObject(prefs.getString("device_orders", "{}") ?: "{}")) }
     val scope = rememberCoroutineScope()
+
+    fun orderedFor(tab: String, source: List<Device>): List<Device> {
+        val ids = orderJson.optJSONArray(tab) ?: return source
+        val rank = (0 until ids.length()).associate { ids.optString(it) to it }
+        return source.sortedBy { rank[it.id] ?: Int.MAX_VALUE }
+    }
+
+    fun moveDevice(tab: String, fromId: String, toId: String) {
+        val base = if (tab == "Home") devices else devices.filter { it.tab == tab }
+        val current = orderedFor(tab, base).toMutableList()
+        val from = current.indexOfFirst { it.id == fromId }
+        val to = current.indexOfFirst { it.id == toId }
+        if (from < 0 || to < 0 || from == to) return
+        val moved = current.removeAt(from)
+        current.add(to.coerceIn(0, current.size), moved)
+        val next = JSONObject(orderJson.toString()).put(tab, JSONArray().apply { current.forEach { put(it.id) } })
+        orderJson = next
+        prefs.edit().putString("device_orders", next.toString()).apply()
+    }
 
     // Migrate an older plaintext key once, then remove the plaintext copy.
     LaunchedEffect(Unit) {
@@ -177,7 +211,7 @@ fun HomeApp() {
         if (apiKey.isNotBlank() && devices.isEmpty()) refresh()
     }
 
-    val visible = when (selectedTab) {
+    val visibleRaw = when (selectedTab) {
         "Home" -> devices
         "Luces" -> devices.filter { it.tab == "Luces" }
         "Calefacción" -> devices.filter { it.tab == "Calefacción" }
@@ -185,6 +219,7 @@ fun HomeApp() {
         "Otros" -> devices.filter { it.tab == "Otros" }
         else -> emptyList()
     }
+    val visible = orderedFor(selectedTab, visibleRaw)
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Accent, background = Canvas, surface = Color.White, onBackground = Ink, onSurface = Ink)) {
         Scaffold(
@@ -254,6 +289,8 @@ fun HomeApp() {
                         item {
                             SettingsPanel(
                                 count = devices.size,
+                                columns = gridColumns,
+                                onColumnsChange = { gridColumns = it; prefs.edit().putInt("grid_columns", it).apply() },
                                 onRefresh = { refresh() },
                                 onLogin = { showSettings = true },
                                 onLogout = {
@@ -289,14 +326,23 @@ fun HomeApp() {
                     Spacer(Modifier.height(24.dp))
                     EmptyCategory(selectedTab)
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(top = 12.dp, bottom = 22.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(visible, key = { it.id }) { d ->
-                            DeviceCard(d, onEdit = { editing = d }, onToggle = { code, value -> toggle(d, code, value) })
+                    if (arranging) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { arranging = false }) {
+                                Text("FINALIZAR", color = Accent, fontWeight = FontWeight.Bold)
+                            }
                         }
+                    }
+                    if (visible.isNotEmpty()) {
+                        ReorderableDeviceGrid(
+                            devices = visible,
+                            columns = gridColumns,
+                            arranging = arranging,
+                            onStartArrange = { arranging = true },
+                            onMove = { from, to -> moveDevice(selectedTab, from, to) },
+                            onEdit = { d -> if (!arranging) editing = d },
+                            onToggle = { d, code, value -> if (!arranging) toggle(d, code, value) }
+                        )
                     }
                 }
             }
@@ -341,7 +387,7 @@ fun HomeApp() {
 }
 
 @Composable
-private fun SettingsPanel(count: Int, onRefresh: () -> Unit, onLogin: () -> Unit, onLogout: () -> Unit) {
+private fun SettingsPanel(count: Int, columns: Int, onColumnsChange: (Int) -> Unit, onRefresh: () -> Unit, onLogin: () -> Unit, onLogout: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Surface(color = Color.White, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp)) {
@@ -350,6 +396,17 @@ private fun SettingsPanel(count: Int, onRefresh: () -> Unit, onLogin: () -> Unit
                 Spacer(Modifier.height(14.dp))
                 Button(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Sync, null); Spacer(Modifier.width(8.dp)); Text("Actualizar dispositivos") }
                 OutlinedButton(onClick = onLogin, modifier = Modifier.fillMaxWidth()) { Text("Cambiar clave API") }
+            }
+        }
+        Surface(color = Color.White, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Text("Cuadrícula de dispositivos", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Columnas para las pestañas principales.", fontSize = 12.sp, color = Muted)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (1..3).forEach { n ->
+                        FilterChip(selected = columns == n, onClick = { onColumnsChange(n) }, label = { Text(n.toString() + " columna" + if (n > 1) "s" else "") })
+                    }
+                }
             }
         }
         Surface(color = Color.White, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
@@ -363,6 +420,78 @@ private fun SettingsPanel(count: Int, onRefresh: () -> Unit, onLogin: () -> Unit
             }
         }
         Text("La clasificación, los nombres y los iconos se guardan en este móvil.", fontSize = 11.sp, color = Muted)
+    }
+}
+
+
+@Composable
+private fun ColumnScope.ReorderableDeviceGrid(
+    devices: List<Device>,
+    columns: Int,
+    arranging: Boolean,
+    onStartArrange: () -> Unit,
+    onMove: (String, String) -> Unit,
+    onEdit: (Device) -> Unit,
+    onToggle: (Device, String, Boolean) -> Unit
+) {
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    var gridCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(columns.coerceIn(1, 3)),
+        state = gridState,
+        modifier = Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { gridCoordinates = it },
+        contentPadding = PaddingValues(top = 12.dp, bottom = 22.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(devices, key = { it.id }) { d ->
+            var itemCoordinates by remember(d.id) { mutableStateOf<LayoutCoordinates?>(null) }
+            Box(
+                Modifier.onGloballyPositioned { itemCoordinates = it }
+                    .graphicsLayer { if (arranging) { shadowElevation = 18f; rotationZ = 1f } }
+                    .pointerInput(d.id) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            if (!arranging) {
+                                val held = withTimeoutOrNull(5000L) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            if (event.changes.none { it.pressed }) return@awaitPointerEventScope false
+                                        }
+                                    }
+                                }
+                                if (held != null) return@awaitEachGesture
+                                onStartArrange()
+                            }
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull() ?: break
+                                    val grid = gridCoordinates
+                                    val item = itemCoordinates
+                                    if (grid != null && item != null) {
+                                        val point = grid.localPositionOf(item, change.position)
+                                        val target = gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+                                            point.x >= info.offset.x && point.x <= info.offset.x + info.size.width &&
+                                            point.y >= info.offset.y && point.y <= info.offset.y + info.size.height
+                                        }
+                                        val targetId = target?.key?.toString()
+                                        if (targetId != null && targetId != d.id) onMove(d.id, targetId)
+                                    }
+                                    if (!change.pressed) break
+                                    change.consume()
+                                }
+                            }
+                        }
+                    }
+            ) {
+                DeviceCard(d, onEdit = { onEdit(d) }, onToggle = { code, value -> onToggle(d, code, value) })
+                if (arranging) {
+                    Surface(color = Accent.copy(alpha = 0.08f), shape = RoundedCornerShape(18.dp), modifier = Modifier.matchParentSize()) {}
+                }
+            }
+        }
     }
 }
 
