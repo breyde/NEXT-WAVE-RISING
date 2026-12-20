@@ -1,0 +1,484 @@
+package com.breyde.home
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+private val Ink = Color(0xFF101A2B)
+private val Muted = Color(0xFF718096)
+private val Accent = Color(0xFF18A889)
+private val Canvas = Color(0xFFF4F7FA)
+
+private val tabs = listOf("Home", "Luces", "Calefacción", "Coche", "Otros", "Configuración")
+private val types = listOf(
+    "Dispositivo genérico", "Bombilla", "Luz RGB", "Tira LED", "Plafón", "Foco", "Interruptor",
+    "Regulador de luz", "Enchufe inteligente", "Relé", "Interruptor doble", "Medidor de consumo",
+    "Termostato", "Calefacción", "Radiador", "Aire acondicionado", "Ventilador", "Suelo radiante",
+    "Cargador de coche eléctrico", "Cerradura inteligente", "Persiana", "Cortina", "Garaje",
+    "Cámara", "Alarma", "Sirena", "Sensor de movimiento", "Sensor de apertura", "Detector de humo",
+    "Detector de gas", "Detector de fugas de agua", "Válvula de agua", "Bomba de agua", "Riego",
+    "Sensor de temperatura", "Sensor de humedad", "Sensor de luminosidad", "Sensor de presencia",
+    "Purificador de aire", "Humidificador", "Deshumidificador", "Robot aspirador", "Televisión",
+    "Altavoz", "Mando infrarrojo", "Botón inteligente", "Panel de control"
+)
+private val iconNames = listOf("Automático", "💡 Luz", "🔌 Enchufe", "🌡️ Termostato", "🚘 Coche", "🌀 Ventilador", "🔒 Cerradura", "🪟 Persiana", "📷 Cámara", "🚨 Alarma", "💧 Agua", "🌱 Sensor", "📺 TV", "🔊 Altavoz", "⚡ Energía", "🏠 Casa")
+
+data class Device(
+    val id: String, val name: String, val room: String, val online: Boolean,
+    val account: String, val status: JSONArray,
+    val customName: String = "", val tab: String = "Otros",
+    val type: String = "Dispositivo genérico", val icon: String = "Automático"
+) {
+    val title: String get() = customName.ifBlank { name }
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { HomeApp() }
+    }
+}
+
+private fun encryptedPrefs(context: android.content.Context): android.content.SharedPreferences {
+    val masterKey = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
+    return EncryptedSharedPreferences.create(
+        context, "breyde_home_secure", masterKey,
+        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeApp() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("breyde_home_settings", 0) }
+    val securePrefs = remember { encryptedPrefs(context) }
+    var apiKey by remember { mutableStateOf(securePrefs.getString("api_key", "") ?: "") }
+    var devices by remember { mutableStateOf(listOf<Device>()) }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var selectedTab by remember { mutableStateOf("Home") }
+    var showSettings by remember { mutableStateOf(apiKey.isBlank()) }
+    var editing by remember { mutableStateOf<Device?>(null) }
+    val scope = rememberCoroutineScope()
+
+    // Migrate an older plaintext key once, then remove the plaintext copy.
+    LaunchedEffect(Unit) {
+        if (apiKey.isBlank()) {
+            val oldKey = context.getSharedPreferences("breyde_home", 0).getString("api_key", "") ?: ""
+            if (oldKey.isNotBlank()) {
+                securePrefs.edit().putString("api_key", oldKey).apply()
+                context.getSharedPreferences("breyde_home", 0).edit().remove("api_key").apply()
+                apiKey = oldKey
+            }
+        }
+    }
+
+    fun saveDevice(updated: Device) {
+        val all = JSONObject(prefs.getString("device_settings", "{}") ?: "{}")
+        all.put(updated.id, JSONObject().put("name", updated.customName).put("tab", updated.tab).put("type", updated.type).put("icon", updated.icon))
+        prefs.edit().putString("device_settings", all.toString()).apply()
+        devices = devices.map { if (it.id == updated.id) updated else it }
+    }
+
+    fun refresh() {
+        if (apiKey.isBlank()) { showSettings = true; return }
+        loading = true
+        error = ""
+        scope.launch {
+            try {
+                val fetched = withContext(Dispatchers.IO) {
+                    val c = URL("https://breyde-home-api-gbc8.onrender.com/api/devices").openConnection() as HttpURLConnection
+                    c.requestMethod = "GET"
+                    c.connectTimeout = 15000
+                    c.readTimeout = 20000
+                    c.setRequestProperty("x-api-key", apiKey)
+                    val code = c.responseCode
+                    val raw = (if (code in 200..299) c.inputStream else c.errorStream).bufferedReader().use { it.readText() }
+                    if (code !in 200..299) throw Exception(JSONObject(raw).optString("detail", JSONObject(raw).optString("error", "Error de conexión")))
+                    val arr = JSONObject(raw).optJSONArray("devices") ?: JSONArray()
+                    val settings = JSONObject(prefs.getString("device_settings", "{}") ?: "{}")
+                    (0 until arr.length()).map { i ->
+                        val d = arr.getJSONObject(i)
+                        val id = d.optString("id")
+                        val saved = settings.optJSONObject(id) ?: JSONObject()
+                        Device(
+                            id, d.optString("name", "Dispositivo"), d.optString("room"), d.optBoolean("online"),
+                            d.optString("account"), d.optJSONArray("status") ?: JSONArray(),
+                            saved.optString("name"), saved.optString("tab", "Otros"),
+                            saved.optString("type", "Dispositivo genérico"), saved.optString("icon", "Automático")
+                        )
+                    }
+                }
+                devices = fetched
+            } catch (e: Exception) {
+                error = e.message ?: "No se pudo conectar"
+            }
+            loading = false
+        }
+    }
+
+    fun toggle(d: Device, code: String, value: Boolean) {
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val c = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${d.id}/commands").openConnection() as HttpURLConnection
+                    c.requestMethod = "POST"
+                    c.doOutput = true
+                    c.connectTimeout = 15000
+                    c.readTimeout = 20000
+                    c.setRequestProperty("Content-Type", "application/json")
+                    c.setRequestProperty("x-api-key", apiKey)
+                    c.outputStream.use {
+                        it.write(JSONObject().put("commands", JSONArray().put(JSONObject().put("code", code).put("value", value))).toString().toByteArray())
+                    }
+                    if (c.responseCode !in 200..299) throw Exception("Tuya no aceptó la orden")
+                }
+                refresh()
+            } catch (e: Exception) {
+                error = e.message ?: "No se pudo enviar la orden"
+            }
+        }
+    }
+
+    LaunchedEffect(apiKey) {
+        if (apiKey.isNotBlank() && devices.isEmpty()) refresh()
+    }
+
+    val visible = when (selectedTab) {
+        "Home" -> devices
+        "Luces" -> devices.filter { it.tab == "Luces" }
+        "Calefacción" -> devices.filter { it.tab == "Calefacción" }
+        "Coche" -> devices.filter { it.tab == "Coche" }
+        "Otros" -> devices.filter { it.tab == "Otros" }
+        else -> emptyList()
+    }
+
+    MaterialTheme(colorScheme = lightColorScheme(primary = Accent, background = Canvas, surface = Color.White, onBackground = Ink, onSurface = Ink)) {
+        Scaffold(
+            containerColor = Canvas,
+            bottomBar = {
+                NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
+                    val icons = listOf(Icons.Default.Home, Icons.Default.Lightbulb, Icons.Default.Thermostat, Icons.Default.DirectionsCar, Icons.Default.MoreHoriz, Icons.Default.Settings)
+                    tabs.forEachIndexed { index, tab ->
+                        NavigationBarItem(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            icon = { Icon(icons[index], contentDescription = tab) },
+                            label = { Text(tab, fontSize = 9.sp, maxLines = 1) }
+                        )
+                    }
+                }
+            }
+        ) { pad ->
+            Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 18.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("BREYDE", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Accent, letterSpacing = 3.sp)
+                        Text(if (selectedTab == "Home") "HOME" else selectedTab, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                    }
+                    Surface(shape = CircleShape, color = Color.White, modifier = Modifier.size(44.dp).clickable { refresh() }) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            else Icon(Icons.Default.Refresh, null, tint = Ink)
+                        }
+                    }
+                }
+
+                if (selectedTab == "Home") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        SummaryCard("DISPOSITIVOS", devices.size.toString(), Icons.Default.Devices, Modifier.weight(1f))
+                        SummaryCard("EN LÍNEA", devices.count { it.online }.toString(), Icons.Default.Wifi, Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Text("Tu hogar", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    Text("Todos tus dispositivos en un solo lugar", fontSize = 12.sp, color = Muted)
+                } else if (selectedTab != "Configuración") {
+                    Text(
+                        when (selectedTab) {
+                            "Luces" -> "Iluminación de tu hogar"
+                            "Calefacción" -> "Clima y temperatura"
+                            "Coche" -> "Carga y dispositivos del vehículo"
+                            else -> "Dispositivos aún sin clasificar"
+                        }, fontSize = 13.sp, color = Muted
+                    )
+                }
+
+                if (error.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Surface(color = Color(0xFFFFEEEE), shape = RoundedCornerShape(14.dp)) {
+                        Text(error, color = Color(0xFFB42318), modifier = Modifier.padding(12.dp), fontSize = 13.sp)
+                    }
+                }
+
+                if (selectedTab == "Configuración") {
+                    SettingsPanel(
+                        count = devices.size,
+                        onRefresh = { refresh() },
+                        onLogin = { showSettings = true },
+                        onLogout = {
+                            securePrefs.edit().remove("api_key").apply()
+                            apiKey = ""
+                            devices = emptyList()
+                            selectedTab = "Home"
+                            showSettings = true
+                        }
+                    )
+                } else if (devices.isEmpty() && !loading) {
+                    Spacer(Modifier.height(26.dp))
+                    EmptyPanel(onConnect = { refresh() })
+                } else if (visible.isEmpty() && !loading) {
+                    Spacer(Modifier.height(24.dp))
+                    EmptyCategory(selectedTab)
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(top = 12.dp, bottom = 22.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(visible, key = { it.id }) { d ->
+                            DeviceCard(d, onEdit = { editing = d }, onToggle = { code, value -> toggle(d, code, value) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSettings) {
+        var keyText by remember(apiKey) { mutableStateOf(apiKey) }
+        AlertDialog(
+            onDismissRequest = { if (apiKey.isNotBlank()) showSettings = false },
+            title = { Text(if (apiKey.isBlank()) "Conectar BREYDE HOME" else "Sesión y conexión") },
+            text = {
+                Column {
+                    Text(
+                        if (apiKey.isBlank()) "Introduce la clave API una vez. Se guardará cifrada en este móvil." else "La sesión está guardada en este móvil. Puedes actualizar la clave si fuera necesario.",
+                        fontSize = 13.sp, color = Muted
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(keyText, { keyText = it }, label = { Text("Clave API") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    apiKey = keyText.trim()
+                    securePrefs.edit().putString("api_key", apiKey).apply()
+                    showSettings = false
+                    refresh()
+                }) { Text("Guardar y conectar") }
+            },
+            dismissButton = {
+                if (apiKey.isNotBlank()) TextButton(onClick = { showSettings = false }) { Text("Cerrar") }
+            }
+        )
+    }
+
+    editing?.let { current ->
+        DeviceEditor(current, onDismiss = { editing = null }, onSave = {
+            saveDevice(it)
+            editing = null
+        })
+    }
+}
+
+@Composable
+private fun SettingsPanel(count: Int, onRefresh: () -> Unit, onLogin: () -> Unit, onLogout: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(color = Color.White, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Text("Conexión Tuya", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("$count dispositivos detectados", fontSize = 13.sp, color = Muted)
+                Spacer(Modifier.height(14.dp))
+                Button(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Sync, null); Spacer(Modifier.width(8.dp)); Text("Actualizar dispositivos") }
+                OutlinedButton(onClick = onLogin, modifier = Modifier.fillMaxWidth()) { Text("Cambiar clave API") }
+            }
+        }
+        Surface(color = Color.White, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Text("Sesión", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("La sesión permanece guardada y cifrada en este móvil.", fontSize = 13.sp, color = Muted)
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB42318))) {
+                    Icon(Icons.Default.Logout, null); Spacer(Modifier.width(8.dp)); Text("Cerrar sesión")
+                }
+            }
+        }
+        Text("La clasificación, los nombres y los iconos se guardan en este móvil.", fontSize = 11.sp, color = Muted)
+    }
+}
+
+@Composable
+private fun EmptyPanel(onConnect: () -> Unit) {
+    Surface(color = Color.White, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Default.HomeWork, null, tint = Accent, modifier = Modifier.size(42.dp))
+            Spacer(Modifier.height(12.dp))
+            Text("Tu hogar, a tu manera", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Conecta para cargar tus dispositivos reales.", fontSize = 13.sp, color = Muted)
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onConnect, shape = RoundedCornerShape(14.dp)) { Text("Conectar dispositivos") }
+        }
+    }
+}
+
+@Composable
+private fun EmptyCategory(tab: String) {
+    Surface(color = Color.White, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Todavía no hay dispositivos aquí", fontWeight = FontWeight.Bold, color = Ink)
+            Text("Abre la configuración de un dispositivo y asígnalo a $tab.", fontSize = 12.sp, color = Muted)
+        }
+    }
+}
+
+@Composable
+fun SummaryCard(label: String, value: String, icon: ImageVector, modifier: Modifier) {
+    Surface(modifier = modifier, shape = RoundedCornerShape(18.dp), color = Color.White) {
+        Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFE7F7F2), modifier = Modifier.size(38.dp)) {
+                Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = Accent) }
+            }
+            Spacer(Modifier.width(8.dp))
+            Column {
+                Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text(label, fontSize = 8.sp, color = Muted, letterSpacing = 0.6.sp)
+            }
+        }
+    }
+}
+
+@Composable
+fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Unit) {
+    val switches = (0 until d.status.length()).mapNotNull { i ->
+        val s = d.status.optJSONObject(i) ?: return@mapNotNull null
+        val code = s.optString("code")
+        if (code.startsWith("switch") && s.has("value") && s.opt("value") is Boolean)
+            Triple(code, s.optBoolean("value"), code.replace("_", " ").uppercase()) else null
+    }
+    val icon = when {
+        d.icon != "Automático" -> when {
+            d.icon.contains("Luz") -> Icons.Default.Lightbulb
+            d.icon.contains("Enchufe") || d.icon.contains("Energía") -> Icons.Default.Power
+            d.icon.contains("Termostato") -> Icons.Default.Thermostat
+            d.icon.contains("Coche") -> Icons.Default.DirectionsCar
+            d.icon.contains("Ventilador") -> Icons.Default.Air
+            d.icon.contains("Cerradura") -> Icons.Default.Lock
+            d.icon.contains("Persiana") -> Icons.Default.Blinds
+            d.icon.contains("Cámara") -> Icons.Default.Videocam
+            d.icon.contains("Alarma") -> Icons.Default.NotificationsActive
+            d.icon.contains("Agua") -> Icons.Default.WaterDrop
+            d.icon.contains("Sensor") -> Icons.Default.Sensors
+            d.icon.contains("TV") -> Icons.Default.Tv
+            d.icon.contains("Altavoz") -> Icons.Default.Speaker
+            else -> Icons.Default.Devices
+        }
+        d.type.contains("Bombilla") || d.type.contains("Luz") || d.type.contains("LED") -> Icons.Default.Lightbulb
+        d.type.contains("Termostato") || d.type.contains("Calefacción") || d.type.contains("Radiador") -> Icons.Default.Thermostat
+        d.type.contains("Cargador de coche") -> Icons.Default.DirectionsCar
+        d.type.contains("Enchufe") || d.type.contains("Relé") -> Icons.Default.Power
+        else -> Icons.Default.Devices
+    }
+    Surface(color = Color.White, shape = RoundedCornerShape(19.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 15.dp, vertical = 13.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = if (d.online) Color(0xFFE7F7F2) else Color(0xFFF0F2F5), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(43.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = if (d.online) Accent else Muted) }
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(d.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text(listOf(d.type, d.room).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 10.sp, color = Muted)
+                }
+                IconButton(onClick = onEdit) { Icon(Icons.Default.Tune, "Configurar dispositivo", tint = Muted) }
+                Surface(color = if (d.online) Color(0xFFE7F7F2) else Color(0xFFF0F2F5), shape = CircleShape) {
+                    Text(if (d.online) "ONLINE" else "OFF", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = if (d.online) Accent else Muted, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+                }
+            }
+            if (switches.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider(color = Color(0xFFF0F2F5))
+                switches.forEach { (code, value, label) ->
+                    Row(Modifier.fillMaxWidth().padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (label == "SWITCH") "Encendido" else label, fontSize = 12.sp, color = Ink, modifier = Modifier.weight(1f))
+                        Switch(checked = value, onCheckedChange = { onToggle(code, it) }, enabled = d.online)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeviceEditor(device: Device, onDismiss: () -> Unit, onSave: (Device) -> Unit) {
+    var name by remember(device.id) { mutableStateOf(device.customName) }
+    var tab by remember(device.id) { mutableStateOf(device.tab) }
+    var type by remember(device.id) { mutableStateOf(device.type) }
+    var icon by remember(device.id) { mutableStateOf(device.icon) }
+    var tabExpanded by remember { mutableStateOf(false) }
+    var typeExpanded by remember { mutableStateOf(false) }
+    var iconExpanded by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Personalizar dispositivo") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(device.name, fontSize = 12.sp, color = Muted)
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nombre personalizado") }, singleLine = true)
+                ExposedDropdownMenuBox(expanded = tabExpanded, onExpandedChange = { tabExpanded = !tabExpanded }) {
+                    OutlinedTextField(value = tab, onValueChange = {}, readOnly = true, label = { Text("Pestaña") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(tabExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                    ExposedDropdownMenu(expanded = tabExpanded, onDismissRequest = { tabExpanded = false }) {
+                        listOf("Otros", "Luces", "Calefacción", "Coche").forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = { tab = option; tabExpanded = false })
+                        }
+                    }
+                }
+                ExposedDropdownMenuBox(expanded = typeExpanded, onExpandedChange = { typeExpanded = !typeExpanded }) {
+                    OutlinedTextField(value = type, onValueChange = {}, readOnly = true, label = { Text("Tipo de dispositivo") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(typeExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                    ExposedDropdownMenu(expanded = typeExpanded, onDismissRequest = { typeExpanded = false }) {
+                        types.forEach { option -> DropdownMenuItem(text = { Text(option, fontSize = 13.sp) }, onClick = { type = option; typeExpanded = false }) }
+                    }
+                }
+                ExposedDropdownMenuBox(expanded = iconExpanded, onExpandedChange = { iconExpanded = !iconExpanded }) {
+                    OutlinedTextField(value = icon, onValueChange = {}, readOnly = true, label = { Text("Icono") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(iconExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                    ExposedDropdownMenu(expanded = iconExpanded, onDismissRequest = { iconExpanded = false }) {
+                        iconNames.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { icon = option; iconExpanded = false }) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(device.copy(customName = name.trim(), tab = tab, type = type, icon = icon)) }) { Text("Guardar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
+}
