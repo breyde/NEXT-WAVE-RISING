@@ -405,6 +405,7 @@ fun HomeApp() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsPanel(
     count: Int, configTab: String, onConfigTabChange: (String) -> Unit,
