@@ -200,24 +200,50 @@ fun HomeApp() {
     }
 
     fun toggle(d: Device, code: String, value: Boolean) {
+        // Optimistic UI: reflect the user's tap immediately, then reconcile with Tuya.
+        fun setLocalSwitch(deviceId: String, switchCode: String, switchValue: Boolean) {
+            devices = devices.map { current ->
+                if (current.id != deviceId) current else {
+                    val updatedStatus = JSONArray()
+                    for (i in 0 until current.status.length()) {
+                        val item = current.status.optJSONObject(i)
+                        if (item != null) {
+                            val copy = JSONObject(item.toString())
+                            if (copy.optString("code") == switchCode) copy.put("value", switchValue)
+                            updatedStatus.put(copy)
+                        } else updatedStatus.put(current.status.opt(i))
+                    }
+                    current.copy(status = updatedStatus)
+                }
+            }
+        }
+
+        setLocalSwitch(d.id, code, value)
         scope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    val c = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${d.id}/commands").openConnection() as HttpURLConnection
-                    c.requestMethod = "POST"
-                    c.doOutput = true
-                    c.connectTimeout = 15000
-                    c.readTimeout = 20000
-                    c.setRequestProperty("Content-Type", "application/json")
-                    c.setRequestProperty("x-api-key", apiKey)
-                    c.outputStream.use {
-                        it.write(JSONObject().put("commands", JSONArray().put(JSONObject().put("code", code).put("value", value))).toString().toByteArray())
+                withTimeout(3000) {
+                    withContext(Dispatchers.IO) {
+                        val c = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${d.id}/commands").openConnection() as HttpURLConnection
+                        c.requestMethod = "POST"
+                        c.doOutput = true
+                        c.connectTimeout = 2500
+                        c.readTimeout = 2500
+                        c.setRequestProperty("Content-Type", "application/json")
+                        c.setRequestProperty("x-api-key", apiKey)
+                        c.outputStream.use {
+                            it.write(JSONObject().put("commands", JSONArray().put(JSONObject().put("code", code).put("value", value))).toString().toByteArray())
+                        }
+                        val responseCode = c.responseCode
+                        if (responseCode !in 200..299) throw Exception("Tuya no aceptó la orden")
+                        c.disconnect()
                     }
-                    if (c.responseCode !in 200..299) throw Exception("Tuya no aceptó la orden")
                 }
+            } catch (_: Exception) {
+                // A failed or slow command is reconciled below against the device's real state.
+            } finally {
+                // Give the device up to three seconds to apply the command, then read its real state.
+                kotlinx.coroutines.delay(3000)
                 refresh()
-            } catch (e: Exception) {
-                error = e.message ?: "No se pudo enviar la orden"
             }
         }
     }
