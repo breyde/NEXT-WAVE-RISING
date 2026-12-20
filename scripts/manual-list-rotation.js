@@ -421,7 +421,7 @@ async function mergeWeeklyPublicIntoSubmissions() {
     }
   }
 
-  const privateKeys = new Set(["email", "voters", "ip", "ipAddress", "userAgent"]);
+  const privateKeys = new Set(["id", "email", "voters", "ip", "ipAddress", "userAgent"]);
   const safePublicData = value => Object.fromEntries(Object.entries(value).filter(([key]) => !privateKeys.has(key)));
   const publicRowsFinal = finalRows.map(item => {
     const previousPublic = oldPublicById.get(item.id) || {};
