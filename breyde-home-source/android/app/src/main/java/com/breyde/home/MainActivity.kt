@@ -56,7 +56,8 @@ data class Device(
     val id: String, val name: String, val room: String, val online: Boolean,
     val account: String, val status: JSONArray,
     val customName: String = "", val tab: String = "Otros",
-    val type: String = "Dispositivo genérico", val icon: String = "Automático"
+    val type: String = "Dispositivo genérico", val icon: String = "Automático",
+    val controlStyle: String = "Estándar"
 ) {
     val title: String get() = customName.ifBlank { name }
 }
@@ -106,7 +107,7 @@ fun HomeApp() {
 
     fun saveDevice(updated: Device) {
         val all = JSONObject(prefs.getString("device_settings", "{}") ?: "{}")
-        all.put(updated.id, JSONObject().put("name", updated.customName).put("tab", updated.tab).put("type", updated.type).put("icon", updated.icon))
+        all.put(updated.id, JSONObject().put("name", updated.customName).put("tab", updated.tab).put("type", updated.type).put("icon", updated.icon).put("controlStyle", updated.controlStyle))
         prefs.edit().putString("device_settings", all.toString()).apply()
         devices = devices.map { if (it.id == updated.id) updated else it }
     }
@@ -136,7 +137,8 @@ fun HomeApp() {
                             id, d.optString("name", "Dispositivo"), d.optString("room"), d.optBoolean("online"),
                             d.optString("account"), d.optJSONArray("status") ?: JSONArray(),
                             saved.optString("name"), saved.optString("tab", "Otros"),
-                            saved.optString("type", "Dispositivo genérico"), saved.optString("icon", "Automático")
+                            saved.optString("type", "Dispositivo genérico"), saved.optString("icon", "Automático"),
+                            saved.optString("controlStyle", "Estándar")
                         )
                     }
                 }
@@ -409,6 +411,9 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
         d.type.contains("Enchufe") || d.type.contains("Relé") -> Icons.Default.Power
         else -> Icons.Default.Devices
     }
+    if (d.controlStyle == "Interruptor cuadrado") {
+        SquareSwitchCard(d, icon, switches.firstOrNull(), onToggle)
+    } else {
     Surface(color = Color.White, shape = RoundedCornerShape(19.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 15.dp, vertical = 13.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -437,6 +442,71 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
             }
         }
     }
+    }
+}
+
+@Composable
+private fun SquareSwitchCard(
+    d: Device,
+    icon: ImageVector,
+    switch: Triple<String, Boolean, String>?,
+    onToggle: (String, Boolean) -> Unit
+) {
+    val isOn = switch?.second == true
+    val accent = if (isOn) Color(0xFF18A889) else Color(0xFFE34D55)
+    Surface(color = Color.White, shape = RoundedCornerShape(26.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(color = Color(0xFFE7F7F2), shape = RoundedCornerShape(18.dp), modifier = Modifier.size(58.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = Accent, modifier = Modifier.size(29.dp)) }
+                }
+                Spacer(Modifier.width(13.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(d.title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
+                    Text(d.type + " · " + if (isOn) "Encendido" else "Apagado", fontSize = 13.sp, color = Muted)
+                }
+                Surface(color = if (d.online) Color(0xFFE7F7F2) else Color(0xFFF0F2F5), shape = CircleShape) {
+                    Text(if (d.online) "ONLINE" else "OFFLINE", fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        color = if (d.online) Accent else Muted, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp))
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            HorizontalDivider(color = Color(0xFFF0F2F5))
+            Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(d.title.uppercase(), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
+                Surface(color = if (isOn) Color(0xFFE7F7F2) else Color(0xFFFFEEEE), shape = CircleShape) {
+                    Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).background(accent, CircleShape))
+                        Spacer(Modifier.width(7.dp))
+                        Text(if (isOn) "ON" else "OFF", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = accent)
+                    }
+                }
+            }
+            Surface(color = Color(0xFFF8FAFC), shape = RoundedCornerShape(30.dp),
+                modifier = Modifier.fillMaxWidth().aspectRatio(1.12f).clickable(enabled = d.online && switch != null) {
+                    switch?.let { onToggle(it.first, !it.second) }
+                }) {
+                Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (isOn) "ENCENDIDO" else "APAGADO", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = accent, modifier = Modifier.weight(1f))
+                        Box(Modifier.width(54.dp).height(22.dp).background(if (isOn) Color(0xFFBDEBDD) else Color(0xFFF5C9CC), CircleShape),
+                            contentAlignment = if (isOn) Alignment.CenterEnd else Alignment.CenterStart) {
+                            Box(Modifier.padding(horizontal = 5.dp).size(14.dp).background(accent, CircleShape))
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Default.PowerSettingsNew, null, tint = if (isOn) Accent else Muted, modifier = Modifier.size(54.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Text(if (isOn) "ON" else "OFF", fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                    }
+                    Box(Modifier.width(54.dp).height(5.dp).background(Color(0xFFDCE2E8), RoundedCornerShape(4.dp)))
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(if (switch == null) "Este dispositivo no publica un interruptor compatible." else if (!d.online) "Dispositivo sin conexión." else "Pulsa el interruptor para encender o apagar.", fontSize = 12.sp, color = Muted)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -446,6 +516,8 @@ private fun DeviceEditor(device: Device, onDismiss: () -> Unit, onSave: (Device)
     var tab by remember(device.id) { mutableStateOf(device.tab) }
     var type by remember(device.id) { mutableStateOf(device.type) }
     var icon by remember(device.id) { mutableStateOf(device.icon) }
+    var controlStyle by remember(device.id) { mutableStateOf(device.controlStyle) }
+    var styleExpanded by remember { mutableStateOf(false) }
     var tabExpanded by remember { mutableStateOf(false) }
     var typeExpanded by remember { mutableStateOf(false) }
     var iconExpanded by remember { mutableStateOf(false) }
@@ -470,6 +542,12 @@ private fun DeviceEditor(device: Device, onDismiss: () -> Unit, onSave: (Device)
                         types.forEach { option -> DropdownMenuItem(text = { Text(option, fontSize = 13.sp) }, onClick = { type = option; typeExpanded = false }) }
                     }
                 }
+                ExposedDropdownMenuBox(expanded = styleExpanded, onExpandedChange = { styleExpanded = !styleExpanded }) {
+                    OutlinedTextField(value = controlStyle, onValueChange = {}, readOnly = true, label = { Text("Diseño del control") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(styleExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
+                    ExposedDropdownMenu(expanded = styleExpanded, onDismissRequest = { styleExpanded = false }) {
+                        listOf("Estándar", "Interruptor cuadrado").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { controlStyle = option; styleExpanded = false }) }
+                    }
+                }
                 ExposedDropdownMenuBox(expanded = iconExpanded, onExpandedChange = { iconExpanded = !iconExpanded }) {
                     OutlinedTextField(value = icon, onValueChange = {}, readOnly = true, label = { Text("Icono") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(iconExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
                     ExposedDropdownMenu(expanded = iconExpanded, onDismissRequest = { iconExpanded = false }) {
@@ -478,7 +556,7 @@ private fun DeviceEditor(device: Device, onDismiss: () -> Unit, onSave: (Device)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(device.copy(customName = name.trim(), tab = tab, type = type, icon = icon)) }) { Text("Guardar") } },
+        confirmButton = { TextButton(onClick = { onSave(device.copy(customName = name.trim(), tab = tab, type = type, icon = icon, controlStyle = controlStyle)) }) { Text("Guardar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
 }
