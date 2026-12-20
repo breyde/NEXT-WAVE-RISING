@@ -322,7 +322,27 @@ fun HomeApp() {
                     }
                 }
 
-                if (selectedTab == "Configuración") {
+                if (selectedTab == "Coche") {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 12.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        item {
+                            Surface(color = Color(0xFF14243B), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Accent.copy(alpha = 0.6f), RoundedCornerShape(24.dp))) {
+                                Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(Modifier.size(170.dp), contentAlignment = Alignment.Center) {
+                                        Surface(shape = CircleShape, color = Color(0xFF102B43), modifier = Modifier.fillMaxSize().border(2.dp, Accent, CircleShape)) {
+                                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.DirectionsCar, null, tint = Accent, modifier = Modifier.size(105.dp)) }
+                                        }
+                                    }
+                                    Text("ROMI · CARGA ELÉCTRICA", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("Datos reales de los controladores Wallbox", color = Muted, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                        if (visible.isEmpty()) item { EmptyCategory("Coche") }
+                        items(visible, key = { it.id }) { d ->
+                            DeviceCard(d, onEdit = { editing = d }, onToggle = { code, value -> toggle(d, code, value) }, forceStandard = true)
+                        }
+                    }
+                } else if (selectedTab == "Configuración") {
                     // One scroll container owns the complete settings screen, including
                     // connection/session controls and the full native device list.
                     LazyColumn(
