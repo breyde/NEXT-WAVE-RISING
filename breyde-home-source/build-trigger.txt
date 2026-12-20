@@ -1,1 +1,1 @@
-Rebuild BREYDE HOME after fixing Compose gesture imports.
+Rebuild BREYDE HOME 1.1.5 after correcting pointer event scopes.
