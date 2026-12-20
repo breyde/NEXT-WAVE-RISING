@@ -372,7 +372,7 @@ fun HomeApp() {
     LaunchedEffect(Unit) { updateWeather() }
 
     val visibleRaw = when (selectedTab) {
-        "Home" -> emptyList()
+        "Home" -> devices.filter { it.tab == "Home" }
         "Luces" -> devices.filter { it.tab == "Luces" }
         "Calefacción" -> devices.filter { it.tab == "Calefacción" }
         "Coche" -> devices.filter { it.tab == "Coche" }
@@ -439,7 +439,21 @@ fun HomeApp() {
 
                 if (selectedTab == "Home") {
                     WeatherPanel(weather = weather, loading = weatherLoading, error = weatherError,
-                        onRefresh = { updateWeather() }, modifier = Modifier.weight(1f).fillMaxWidth())
+                        onRefresh = { updateWeather() }, modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp))
+                    if (visible.isNotEmpty()) {
+                        ReorderableDeviceGrid(
+                            devices = visible,
+                            columns = gridColumns,
+                            arranging = arranging,
+                            onStartArrange = { arranging = true },
+                            onMove = { from, to -> moveDevice(selectedTab, from, to) },
+                            onEdit = { d -> if (!arranging) editing = d },
+                            onToggle = { d, code, value -> if (!arranging) toggle(d, code, value) }
+                        )
+                    } else if (devices.isNotEmpty()) {
+                        Text("Puedes añadir dispositivos a Home desde Configuración.", color = Muted, fontSize = 11.sp,
+                            modifier = Modifier.padding(top = 10.dp))
+                    }
                 } else if (selectedTab == "Coche") {
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
                         item { CarHeroPanel(devices = visible) }
@@ -770,8 +784,8 @@ private fun ColumnScope.ReorderableDeviceGrid(
         state = gridState,
         modifier = Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { gridCoordinates = it },
         contentPadding = PaddingValues(top = 12.dp, bottom = 22.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         items(devices, key = { it.id }) { d ->
             var itemCoordinates by remember(d.id) { mutableStateOf<LayoutCoordinates?>(null) }
@@ -1125,7 +1139,7 @@ private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?
     val titleColor = if (isOn) Color(0xFF70FFC0) else Color(0xFFFF858A)
     val cardShape = RoundedCornerShape(25.dp)
 
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(
             color = Color(0xFF202D43),
             shape = cardShape,
@@ -1264,8 +1278,8 @@ private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?
                 }
             }
         }
+        ElectricalReadout(d.status, Modifier.fillMaxWidth(scale).padding(top = 4.dp))
     }
-    ElectricalReadout(d.status, Modifier.fillMaxWidth(scale).padding(top = 4.dp))
 }
 
 @Composable
@@ -1346,7 +1360,7 @@ private fun DeviceEditor(device: Device, onDismiss: () -> Unit, onSave: (Device)
                 ExposedDropdownMenuBox(expanded = tabExpanded, onExpandedChange = { tabExpanded = !tabExpanded }) {
                     OutlinedTextField(value = tab, onValueChange = {}, readOnly = true, label = { Text("Pestaña") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(tabExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
                     ExposedDropdownMenu(expanded = tabExpanded, onDismissRequest = { tabExpanded = false }) {
-                        listOf("Sin asignar", "Termo 🚿", "Luces", "Calefacción", "Coche").forEach { option ->
+                        listOf("Sin asignar", "Home", "Termo 🚿", "Luces", "Calefacción", "Coche").forEach { option ->
                             DropdownMenuItem(text = { Text(option) }, onClick = { tab = if (option == "Sin asignar") "" else option; tabExpanded = false })
                         }
                     }
