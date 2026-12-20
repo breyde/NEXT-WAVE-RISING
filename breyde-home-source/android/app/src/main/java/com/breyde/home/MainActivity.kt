@@ -18,7 +18,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.rememberScrollState
@@ -465,34 +464,30 @@ private fun ColumnScope.ReorderableDeviceGrid(
                             awaitFirstDown(requireUnconsumed = false)
                             if (!arrangingNow) {
                                 val held = withTimeoutOrNull(5000L) {
-                                    awaitPointerEventScope {
-                                        while (true) {
-                                            val event = awaitPointerEvent()
-                                            if (event.changes.none { it.pressed }) return@awaitPointerEventScope false
-                                        }
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        if (event.changes.none { it.pressed }) return@withTimeoutOrNull false
                                     }
                                 }
                                 if (held != null) return@awaitEachGesture
                                 onStartArrange()
                             }
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull() ?: break
-                                    val grid = gridCoordinates
-                                    val item = itemCoordinates
-                                    if (grid != null && item != null) {
-                                        val point = grid.localPositionOf(item, change.position)
-                                        val target = gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
-                                            point.x >= info.offset.x && point.x <= info.offset.x + info.size.width &&
-                                            point.y >= info.offset.y && point.y <= info.offset.y + info.size.height
-                                        }
-                                        val targetId = target?.key?.toString()
-                                        if (targetId != null && targetId != d.id) onMove(d.id, targetId)
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull() ?: break
+                                val grid = gridCoordinates
+                                val item = itemCoordinates
+                                if (grid != null && item != null) {
+                                    val point = grid.localPositionOf(item, change.position)
+                                    val target = gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+                                        point.x >= info.offset.x && point.x <= info.offset.x + info.size.width &&
+                                        point.y >= info.offset.y && point.y <= info.offset.y + info.size.height
                                     }
-                                    if (!change.pressed) break
-                                    change.consume()
+                                    val targetId = target?.key?.toString()
+                                    if (targetId != null && targetId != d.id) onMove(d.id, targetId)
                                 }
+                                if (!change.pressed) break
+                                change.consume()
                             }
                         }
                     }
