@@ -382,12 +382,14 @@ async function mergeWeeklyPublicIntoSubmissions() {
     return Number.isFinite(parsed) && parsed < cutoff;
   };
 
+  const adjustedDateIds = new Set();
   const finalRows = [...queue, ...additions].map(item => {
     const publicMatch = matchedPublicByQueueId.get(item.id) || {};
     const itemData = item.data && typeof item.data === "object" ? item.data : Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id"));
     const data = { ...Object.fromEntries(Object.entries(publicMatch).filter(([key]) => key !== "id")), ...itemData };
     const publicDateIsOld = isBeforeCutoff(publicMatch);
     if (isBeforeCutoff(data) || publicDateIsOld) {
+      adjustedDateIds.add(item.id);
       data.timestamp = now;
       data.dateString = madridDateTime;
     }
@@ -421,7 +423,7 @@ async function mergeWeeklyPublicIntoSubmissions() {
       operations.push({ type: "set", ref: submissionsRef.doc(item.id), data: item.data });
     } else {
       const original = queue.find(x => x.id === item.id);
-      if (original && isBeforeCutoff(original)) {
+      if (original && adjustedDateIds.has(item.id)) {
         operations.push({ type: "update", ref: submissionsRef.doc(item.id), data: {
           timestamp: item.data.timestamp, dateString: item.data.dateString
         }});
