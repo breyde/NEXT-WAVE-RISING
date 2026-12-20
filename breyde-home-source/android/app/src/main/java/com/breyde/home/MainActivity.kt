@@ -330,7 +330,7 @@ fun HomeApp() {
                             WallboxCard(d, onEdit = { editing = d }, onToggle = { code, value -> toggle(d, code, value) })
                         }
                     }
-                } else if (selectedTab == "Configuración") {else if (selectedTab == "Configuración") {
+                } else if (selectedTab == "Configuración") {
                     // One scroll container owns the complete settings screen, including
                     // connection/session controls and the full native device list.
                     LazyColumn(
