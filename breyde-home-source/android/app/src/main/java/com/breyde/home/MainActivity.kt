@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +34,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -803,20 +806,12 @@ private fun CarHeroPanel(devices: List<Device>) {
 }
 @Composable
 private fun CarHudIllustration(modifier: Modifier=Modifier) {
-    androidx.compose.foundation.Canvas(modifier) {
-        val w=size.width; val h=size.height
-        val c=androidx.compose.ui.geometry.Offset(w*.5f,h*.57f)
-        for(i in 0..3) drawCircle(if(i%2==0) Accent.copy(alpha=.32f) else NeonViolet.copy(alpha=.25f),w*(.39f-i*.035f),c,style=androidx.compose.ui.graphics.drawscope.Stroke(2.2f.dp.toPx()))
-        drawArc(Accent.copy(alpha=.8f),190f,155f,false,androidx.compose.ui.geometry.Offset(w*.08f,h*.24f),androidx.compose.ui.geometry.Size(w*.84f,h*.67f),style=androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
-        drawArc(NeonViolet.copy(alpha=.8f),15f,150f,false,androidx.compose.ui.geometry.Offset(w*.08f,h*.24f),androidx.compose.ui.geometry.Size(w*.84f,h*.67f),style=androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
-        val body=androidx.compose.ui.graphics.Path().apply { moveTo(w*.14f,h*.64f); lineTo(w*.23f,h*.51f); quadraticTo(w*.32f,h*.39f,w*.43f,h*.40f); lineTo(w*.62f,h*.40f); quadraticTo(w*.73f,h*.42f,w*.81f,h*.54f); lineTo(w*.88f,h*.61f); lineTo(w*.87f,h*.71f); quadraticTo(w*.86f,h*.76f,w*.78f,h*.76f); lineTo(w*.2f,h*.76f); quadraticTo(w*.12f,h*.75f,w*.14f,h*.64f); close() }
-        drawPath(body,brush=androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFD8FFFF),Color(0xFF54CDEB),Color(0xFF6570B8)),androidx.compose.ui.geometry.Offset(w*.2f,h*.4f),androidx.compose.ui.geometry.Offset(w*.8f,h*.8f)))
-        val glass=androidx.compose.ui.graphics.Path().apply { moveTo(w*.28f,h*.51f); quadraticTo(w*.35f,h*.43f,w*.43f,h*.44f); lineTo(w*.62f,h*.44f); quadraticTo(w*.70f,h*.45f,w*.76f,h*.55f); close() }
-        drawPath(glass,Color(0xFF10243D)); drawPath(glass,Accent.copy(alpha=.8f),style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
-        for(x in listOf(.28f,.73f)) { drawCircle(Color(0xFF0A1426),w*.055f,androidx.compose.ui.geometry.Offset(w*x,h*.74f)); drawCircle(Accent,w*.027f,androidx.compose.ui.geometry.Offset(w*x,h*.74f),style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx())) }
-        drawLine(Accent,androidx.compose.ui.geometry.Offset(w*.81f,h*.57f),androidx.compose.ui.geometry.Offset(w*.9f,h*.8f),2.dp.toPx())
-        for(i in 0..12) drawCircle(if(i%2==0) Accent else NeonViolet,2.dp.toPx(),androidx.compose.ui.geometry.Offset(w*(.1f+i*.067f),h*.88f))
-    }
+    Image(
+        painter = painterResource(id = R.drawable.romi_car_reference),
+        contentDescription = "ROMI sobre plataforma luminosa, diseño de referencia del panel de coche",
+        modifier = modifier,
+        contentScale = ContentScale.Fit
+    )
 }
 @Composable
 private fun WallboxCard(d: Device,onEdit:()->Unit,onToggle:(String,Boolean)->Unit) {
