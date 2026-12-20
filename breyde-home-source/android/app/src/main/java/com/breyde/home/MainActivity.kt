@@ -1082,6 +1082,7 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
             }
         }
     }
+    ElectricalReadout(d.status)
     }
 }
 
@@ -1232,6 +1233,48 @@ private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?
                 }
             }
         }
+    }
+    ElectricalReadout(d.status)
+}
+
+@Composable
+private fun ElectricalReadout(status: JSONArray) {
+    fun read(keys: List<String>): String? {
+        for (i in 0 until status.length()) {
+            val item = status.optJSONObject(i) ?: continue
+            val code = item.optString("code").lowercase()
+            if (keys.any { code == it || code.contains(it) }) {
+                val value = item.opt("value")
+                if (value is Number) return value.toString()
+            }
+        }
+        return null
+    }
+    val volts = read(listOf("voltage", "volt", "cur_voltage"))
+    val watts = read(listOf("power", "watts", "cur_power"))
+    val amps = read(listOf("current", "cur_current", "electric_current"))
+    if (volts == null && watts == null && amps == null) return
+    Surface(
+        color = Color(0xFF202D43),
+        shape = RoundedCornerShape(13.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 7.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            if (volts != null) ElectricalValue("VOLTAJE", volts + " V")
+            if (watts != null) ElectricalValue("CONSUMO", watts + " W")
+            if (amps != null) ElectricalValue("CORRIENTE", amps + " A")
+        }
+    }
+}
+
+@Composable
+private fun ElectricalValue(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, fontSize = 8.sp, color = Muted, fontWeight = FontWeight.Bold)
+        Text(value, fontSize = 13.sp, color = Ink, fontWeight = FontWeight.Bold)
     }
 }
 
