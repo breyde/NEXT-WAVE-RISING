@@ -437,6 +437,7 @@ private fun ColumnScope.ReorderableDeviceGrid(
 ) {
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     var gridCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val arrangingNow by rememberUpdatedState(arranging)
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns.coerceIn(1, 3)),
         state = gridState,
@@ -463,7 +464,7 @@ private fun ColumnScope.ReorderableDeviceGrid(
                     .pointerInput(d.id) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false)
-                            if (!arranging) {
+                            if (!arrangingNow) {
                                 val held = withTimeoutOrNull(5000L) {
                                     awaitPointerEventScope {
                                         while (true) {
