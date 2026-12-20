@@ -1323,7 +1323,7 @@ private fun PanelControlCard(d: Device, switch: Triple<String, Boolean, String>?
                 Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement=Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment=Alignment.CenterVertically) {
                         Surface(color=Color(0xFFDAE5EA), shape=RoundedCornerShape(8.dp), modifier=Modifier.size(27.dp)) {
-                            Box(contentAlignment=Alignment.Center) { Icon(Icons.Default.ElectricMeter, null, tint=Color(0xFF24445A), modifier=Modifier.size(19.dp)) }
+                            Box(contentAlignment=Alignment.Center) { Icon(Icons.Default.Speed, null, tint=Color(0xFF24445A), modifier=Modifier.size(19.dp)) }
                         }
                         Spacer(Modifier.width(7.dp))
                         Text(d.title.uppercase(), color=Color.White, fontSize=10.sp, fontWeight=FontWeight.ExtraBold, maxLines=1, modifier=Modifier.weight(1f))
@@ -1349,11 +1349,11 @@ private fun PanelControlCard(d: Device, switch: Triple<String, Boolean, String>?
                     Row(Modifier.weight(1f), horizontalArrangement=Arrangement.spacedBy(5.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(5.dp)) {
                             PanelMetric(Icons.Default.Bolt, "Active Power", power, Modifier.weight(1f))
-                            PanelMetric(Icons.Default.CurrentFlow, "Current", current, Modifier.weight(1f))
+                            PanelMetric(Icons.Default.Bolt, "Current", current, Modifier.weight(1f))
                         }
                         Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(5.dp)) {
                             PanelMetric(Icons.Default.Waves, "Voltage", voltage, Modifier.weight(1f))
-                            PanelMetric(Icons.Default.GppMaybe, "Leakage Current", leakage, Modifier.weight(1f))
+                            PanelMetric(Icons.Default.Shield, "Leakage Current", leakage, Modifier.weight(1f))
                         }
                     }
                     Row(Modifier.fillMaxWidth().background(Color(0x332D526A), RoundedCornerShape(8.dp)).padding(6.dp), verticalAlignment=Alignment.CenterVertically) {
