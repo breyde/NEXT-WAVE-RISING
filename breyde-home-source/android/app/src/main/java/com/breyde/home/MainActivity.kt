@@ -442,7 +442,7 @@ fun HomeApp() {
                         selectedTab = "Configuración"
                         arranging = false
                     },
-                    onRefresh = { if (selectedTab == "Home") updateWeather() else refresh() },
+                    onRefresh = { if (selectedTab == "Home") { updateWeather(); refresh() } else refresh() },
                     onAlerts = { showAlerts = true }
                 )
 
