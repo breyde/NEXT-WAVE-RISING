@@ -301,8 +301,15 @@ fun HomeApp() {
                         item {
                             SettingsPanel(
                                 count = devices.size,
-                                columns = gridColumns,
-                                onColumnsChange = { gridColumns = it; prefs.edit().putInt("grid_columns", it).apply() },
+                                configTab = configTab,
+                                onConfigTabChange = { configTab = it },
+                                columns = columnsFor(configTab),
+                                onColumnsChange = { saveColumns(configTab, it) },
+                                onArrange = {
+                                    selectedTab = configTab
+                                    gridColumns = columnsFor(configTab)
+                                    arranging = true
+                                },
                                 onRefresh = { refresh() },
                                 onLogin = { showSettings = true },
                                 onLogout = {
