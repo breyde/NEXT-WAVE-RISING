@@ -1,4 +1,4 @@
-name: Lanzadera BREYDE HOME 1.1.7 corregida v2
+name: Lanzadera BREYDE HOME 1.1.8 diseño neon
 # Rebuild with neon tab redesign and independent per-tab layout controls.
 on:
   push:
@@ -70,7 +70,7 @@ jobs:
           set -euo pipefail
           APK="home-source/breyde-home-source/android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.breyde.home' versionCode='9' versionName='1.1.7'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.breyde.home' versionCode='10' versionName='1.1.8'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p release
           cp "$APK" release/BREYDE-HOME.apk
@@ -78,8 +78,8 @@ jobs:
       - name: Publish BREYDE HOME release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: breyde-home-v1.1.7
-          name: BREYDE HOME 1.1.7
+          tag_name: breyde-home-v1.1.8
+          name: BREYDE HOME 1.1.8
           generate_release_notes: true
           files: release/BREYDE-HOME.apk
           fail_on_unmatched_files: true
