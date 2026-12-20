@@ -1,5 +1,5 @@
 name: Lanzadera BREYDE HOME 1.2.5 tiempo y termo
-# Home weather by current location; replace Others with Termo.
+# Home weather by current location; replace Others with Termo. Rebuild after manual-unassigned correction.
 on:
   push:
     branches: [main]
