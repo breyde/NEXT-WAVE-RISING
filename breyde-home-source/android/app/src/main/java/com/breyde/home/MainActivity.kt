@@ -185,7 +185,7 @@ fun HomeApp() {
                         val id = d.optString("id")
                         val saved = settings.optJSONObject(id) ?: JSONObject()
                         Device(
-                            id, d.optString("name", "Dispositivo"), d.optString("room"), d.optBoolean("online"),
+                            id, d.optString("name", "Dispositivo"), d.optString("room").takeUnless { it.equals("null", true) } ?: "", d.optBoolean("online"),
                             d.optString("account"), d.optJSONArray("status") ?: JSONArray(),
                             saved.optString("name"), saved.optString("tab", "Otros"),
                             saved.optString("type", "Dispositivo genérico"), saved.optString("icon", "Automático"),
@@ -323,26 +323,14 @@ fun HomeApp() {
                 }
 
                 if (selectedTab == "Coche") {
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 12.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        item {
-                            Surface(color = Color(0xFF14243B), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth().border(1.dp, Accent.copy(alpha = 0.6f), RoundedCornerShape(24.dp))) {
-                                Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Box(Modifier.size(170.dp), contentAlignment = Alignment.Center) {
-                                        Surface(shape = CircleShape, color = Color(0xFF102B43), modifier = Modifier.fillMaxSize().border(2.dp, Accent, CircleShape)) {
-                                            Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.DirectionsCar, null, tint = Accent, modifier = Modifier.size(105.dp)) }
-                                        }
-                                    }
-                                    Text("ROMI · CARGA ELÉCTRICA", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                                    Text("Datos reales de los controladores Wallbox", color = Muted, fontSize = 11.sp)
-                                }
-                            }
-                        }
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                        item { CarHeroPanel(devices = visible) }
                         if (visible.isEmpty()) item { EmptyCategory("Coche") }
                         items(visible, key = { it.id }) { d ->
-                            DeviceCard(d, onEdit = { editing = d }, onToggle = { code, value -> toggle(d, code, value) }, forceStandard = true)
+                            WallboxCard(d, onEdit = { editing = d }, onToggle = { code, value -> toggle(d, code, value) })
                         }
                     }
-                } else if (selectedTab == "Configuración") {
+                } else if (selectedTab == "Configuración") {else if (selectedTab == "Configuración") {
                     // One scroll container owns the complete settings screen, including
                     // connection/session controls and the full native device list.
                     LazyColumn(
@@ -766,6 +754,102 @@ fun SummaryCard(label: String, value: String, icon: ImageVector, modifier: Modif
                 Text(value, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
                 Text(label, fontSize = 8.sp, color = Muted, letterSpacing = 0.6.sp)
             }
+        }
+    }
+}
+
+
+private fun carNumber(d: Device, keys: List<String>): Double? {
+    for (i in 0 until d.status.length()) {
+        val x=d.status.optJSONObject(i) ?: continue
+        val code=x.optString("code").lowercase()
+        if (keys.any { code == it || code.contains(it) }) {
+            val v=x.opt("value")
+            val n=if(v is Number) v.toDouble() else if(v is String) v.toDoubleOrNull() else null
+            if(n!=null && n.isFinite()) return n
+        }
+    }
+    return null
+}
+private fun carFlag(d: Device, keys: List<String>): Boolean {
+    for(i in 0 until d.status.length()) {
+        val x=d.status.optJSONObject(i) ?: continue
+        if(keys.any { x.optString("code").lowercase().contains(it) }) {
+            val v=x.opt("value")
+            if(v is Boolean) return v
+            if(v is Number) return v.toInt()!=0
+            if(v is String) return v.lowercase() in listOf("true","on","charging","active","1")
+        }
+    }
+    return false
+}
+@Composable
+private fun CarHeroPanel(devices: List<Device>) {
+    val online=devices.count { it.online }
+    val charging=devices.any { carFlag(it,listOf("charging","charge_status")) }
+    val power=devices.firstNotNullOfOrNull { carNumber(it,listOf("charging_power","active_power","power_kw")) }
+    Surface(color=Color(0xFF101D35),shape=RoundedCornerShape(27.dp),shadowElevation=15.dp,
+        modifier=Modifier.fillMaxWidth().border(1.3.dp,Accent.copy(alpha=.65f),RoundedCornerShape(27.dp))) {
+        Column(Modifier.padding(14.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                Column { Text(online.toString()+"/"+devices.size+" ONLINE",color=Color(0xFF67F4BC),fontSize=10.sp,fontWeight=FontWeight.Bold); Text("CONTROLADORES",color=Muted,fontSize=8.sp) }
+                Column(horizontalAlignment=Alignment.End) { Text(if(charging) "CARGA ACTIVA" else "ESTADO REAL",color=Accent,fontSize=10.sp,fontWeight=FontWeight.Bold); Text(power?.let { String.format(java.util.Locale.US,"%.2f kW",it) } ?: "SIN POTENCIA",color=Ink,fontSize=10.sp) }
+            }
+            CarHudIllustration(Modifier.fillMaxWidth().height(220.dp))
+            Text("ROMI · CARGA ELÉCTRICA",color=Ink,fontSize=17.sp,fontWeight=FontWeight.ExtraBold)
+            Text("Datos en directo de tus controladores Wallbox",color=Muted,fontSize=11.sp)
+        }
+    }
+}
+@Composable
+private fun CarHudIllustration(modifier: Modifier=Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w=size.width; val h=size.height
+        val c=androidx.compose.ui.geometry.Offset(w*.5f,h*.57f)
+        for(i in 0..3) drawCircle(if(i%2==0) Accent.copy(alpha=.32f) else NeonViolet.copy(alpha=.25f),w*(.39f-i*.035f),c,style=androidx.compose.ui.graphics.drawscope.Stroke(2.2f.dp.toPx()))
+        drawArc(Accent.copy(alpha=.8f),190f,155f,false,androidx.compose.ui.geometry.Offset(w*.08f,h*.24f),androidx.compose.ui.geometry.Size(w*.84f,h*.67f),style=androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+        drawArc(NeonViolet.copy(alpha=.8f),15f,150f,false,androidx.compose.ui.geometry.Offset(w*.08f,h*.24f),androidx.compose.ui.geometry.Size(w*.84f,h*.67f),style=androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+        val body=androidx.compose.ui.graphics.Path().apply { moveTo(w*.14f,h*.64f); lineTo(w*.23f,h*.51f); quadraticTo(w*.32f,h*.39f,w*.43f,h*.40f); lineTo(w*.62f,h*.40f); quadraticTo(w*.73f,h*.42f,w*.81f,h*.54f); lineTo(w*.88f,h*.61f); lineTo(w*.87f,h*.71f); quadraticTo(w*.86f,h*.76f,w*.78f,h*.76f); lineTo(w*.2f,h*.76f); quadraticTo(w*.12f,h*.75f,w*.14f,h*.64f); close() }
+        drawPath(body,brush=androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFD8FFFF),Color(0xFF54CDEB),Color(0xFF6570B8)),androidx.compose.ui.geometry.Offset(w*.2f,h*.4f),androidx.compose.ui.geometry.Offset(w*.8f,h*.8f)))
+        val glass=androidx.compose.ui.graphics.Path().apply { moveTo(w*.28f,h*.51f); quadraticTo(w*.35f,h*.43f,w*.43f,h*.44f); lineTo(w*.62f,h*.44f); quadraticTo(w*.70f,h*.45f,w*.76f,h*.55f); close() }
+        drawPath(glass,Color(0xFF10243D)); drawPath(glass,Accent.copy(alpha=.8f),style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        for(x in listOf(.28f,.73f)) { drawCircle(Color(0xFF0A1426),w*.055f,androidx.compose.ui.geometry.Offset(w*x,h*.74f)); drawCircle(Accent,w*.027f,androidx.compose.ui.geometry.Offset(w*x,h*.74f),style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx())) }
+        drawLine(Accent,androidx.compose.ui.geometry.Offset(w*.81f,h*.57f),androidx.compose.ui.geometry.Offset(w*.9f,h*.8f),2.dp.toPx())
+        for(i in 0..12) drawCircle(if(i%2==0) Accent else NeonViolet,2.dp.toPx(),androidx.compose.ui.geometry.Offset(w*(.1f+i*.067f),h*.88f))
+    }
+}
+@Composable
+private fun WallboxCard(d: Device,onEdit:()->Unit,onToggle:(String,Boolean)->Unit) {
+    val switches=(0 until d.status.length()).mapNotNull { i -> val x=d.status.optJSONObject(i) ?: return@mapNotNull null; val code=x.optString("code"); if(code.startsWith("switch") && x.opt("value") is Boolean) Triple(code,x.optBoolean("value"),code) else null }
+    val percent=carNumber(d,listOf("charge_percent","charging_percent","charge_percentage","battery_percent","soc"))
+    val power=carNumber(d,listOf("charging_power","active_power","power_kw"))
+    val charging=carFlag(d,listOf("charging","charge_status","charging_status"))
+    val edge=if(d.online) Color(0xFF50E5D7) else Color(0xFF78859D)
+    Surface(color=Color(0xE91A2940),shape=RoundedCornerShape(24.dp),shadowElevation=13.dp,modifier=Modifier.fillMaxWidth().border(1.5.dp,edge.copy(alpha=.7f),RoundedCornerShape(24.dp))) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Surface(color=Color(0xFF102C43),shape=RoundedCornerShape(15.dp),modifier=Modifier.size(64.dp).border(1.dp,edge,RoundedCornerShape(15.dp))) { Box(contentAlignment=Alignment.Center) { Icon(Icons.Default.BatteryChargingFull,null,tint=edge,modifier=Modifier.size(42.dp)) } }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(d.title,color=Ink,fontSize=16.sp,fontWeight=FontWeight.ExtraBold,maxLines=1)
+                    Text(d.type.takeUnless { it.equals("null",true) }.orEmpty().ifBlank { "Cargador de coche eléctrico" },color=Muted,fontSize=11.sp,maxLines=1)
+                    Spacer(Modifier.height(5.dp))
+                    Text(if(d.online) "● ONLINE" else "● OFFLINE",color=if(d.online) Color(0xFF65F4A8) else Muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
+                }
+                IconButton(onClick=onEdit) { Icon(Icons.Default.Tune,"Configurar Wallbox",tint=Muted) }
+            }
+            if(percent!=null || power!=null || charging) {
+                Spacer(Modifier.height(14.dp))
+                if(percent!=null) {
+                    Box(Modifier.fillMaxWidth().height(10.dp).background(Color(0xFF35465E),RoundedCornerShape(8.dp)).border(1.dp,Color(0xFF60758D),RoundedCornerShape(8.dp))) {
+                        Box(Modifier.fillMaxWidth((percent/100.0).toFloat().coerceIn(0f,1f)).fillMaxHeight().padding(1.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFF23B8F4),Color(0xFF62F69A))),RoundedCornerShape(7.dp)))
+                    }
+                }
+                Text((if(percent!=null) percent.toInt().coerceIn(0,100).toString()+"% · " else "")+(if(charging) "CARGANDO" else "DATOS DEL CONTROLADOR")+(if(power!=null) " · "+String.format(java.util.Locale.US,"%.2f kW",power) else ""),color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=6.dp))
+            } else Text("Sin datos de carga disponibles en este controlador",color=Muted,fontSize=11.sp,modifier=Modifier.padding(top=12.dp))
+            Spacer(Modifier.height(13.dp)); HorizontalDivider(color=Color(0xFF52627A).copy(alpha=.55f))
+            switches.forEach { (code,value,_) -> Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically) { Text("Encendido",color=Ink,fontSize=13.sp,modifier=Modifier.weight(1f)); Switch(checked=value,onCheckedChange={onToggle(code,it)},enabled=d.online) } }
+            if(switches.isEmpty()) Text("Este controlador no expone un interruptor compatible",color=Muted,fontSize=10.sp,modifier=Modifier.padding(top=9.dp))
         }
     }
 }
