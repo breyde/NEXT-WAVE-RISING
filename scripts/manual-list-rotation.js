@@ -4,7 +4,7 @@ const SERVICE_ACCOUNT = process.env.FIREBASE_SERVICE_ACCOUNT;
 const EXPECTED_FIREBASE_PROJECT = "pruebas-73346";
 const ACTION = String(process.env.MANUAL_LIST_ACTION || "none").toLowerCase();
 if (!SERVICE_ACCOUNT) throw new Error("Falta FIREBASE_SERVICE_ACCOUNT.");
-if (!["active_to_monthly", "queue_to_active", "queue_append_active", "featured_to_queue", "merge_weekly_public_into_submissions", "annual_to_monthly"].includes(ACTION)) {
+if (!["active_to_monthly", "queue_to_active", "queue_append_active", "featured_to_queue", "merge_weekly_public_into_submissions", "annual_to_monthly", "weekly_rotation"].includes(ACTION)) {
   throw new Error("Acción de rotación manual no válida: " + ACTION);
 }
 const serviceAccount = JSON.parse(SERVICE_ACCOUNT);
@@ -66,6 +66,38 @@ async function commitOperations(ops) {
     }
     await batch.commit();
   }
+}
+async function updateWeeklyRotationProgress(requestId, status, step, message) {
+  await db.collection("settings").doc("weeklyRotationProgress").set({
+    requestId, status, step, message, updatedAt: Date.now(),
+    updatedAtMadrid: new Date().toLocaleString("es-ES", { timeZone: "Europe/Madrid" })
+  }, { merge: true });
+}
+async function runWeeklyRotation() {
+  const requestId = String(process.env.ROTATION_REQUEST_ID || "").trim();
+  if (!requestId) throw new Error("Falta el identificador de esta rotación semanal.");
+  await updateWeeklyRotationProgress(requestId, "running", 1, "Preparando copia de seguridad y moviendo la lista activa a mensual.");
+  console.log("ROTACIÓN SEMANAL · PASO 1/3: lista activa → mensual");
+  await activeToMonthly();
+  await updateWeeklyRotationProgress(requestId, "running", 2, "Lista activa archivada. Incorporando el tema destacado a la cola semanal.");
+  console.log("ROTACIÓN SEMANAL · PASO 2/3: tema destacado → cola semanal");
+  const editionSnap = await db.collection("settings").doc("activeEdition").get();
+  const edition = editionSnap.exists ? editionSnap.data() : {};
+  const featuredUrl = String(edition.trackUrl || "").trim().split("?")[0];
+  const featuredMatch = featuredUrl.match(/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/([A-Za-z0-9]{22})/);
+  if (!featuredMatch) throw new Error("No hay un enlace válido guardado en Tema Destacado. La lista activa ya está en mensual y la copia de seguridad está guardada.");
+  const featuredTrackId = featuredMatch[1];
+  const [queueNow, publicNow] = await Promise.all([db.collection("submissions").get(), db.collection("weekly_public").get()]);
+  const alreadyQueued = [...queueNow.docs, ...publicNow.docs].some(doc => String(doc.data().url || "").split("?")[0].includes(featuredTrackId));
+  if (alreadyQueued) console.log("El tema destacado ya estaba en la cola semanal; se evita duplicarlo.");
+  else await featuredToQueue();
+  await updateWeeklyRotationProgress(requestId, "running", 3, "Tema destacado comprobado. Moviendo toda la cola semanal a la lista activa y verificando el resultado.");
+  console.log("ROTACIÓN SEMANAL · PASO 3/3: cola semanal + destacado → lista activa");
+  await queueToActive();
+  const [activeFinal, queueFinal, publicFinal] = await Promise.all([db.collection("active_list").get(), db.collection("submissions").get(), db.collection("weekly_public").get()]);
+  if (!queueFinal.empty || !publicFinal.empty || activeFinal.empty) throw new Error("La comprobación final no coincide: activa=" + activeFinal.size + ", cola=" + queueFinal.size + ", espejo público=" + publicFinal.size + ".");
+  await updateWeeklyRotationProgress(requestId, "success", 3, "Rotación terminada. " + activeFinal.size + " temas en la lista activa; cola semanal vacía. Todas las comprobaciones correctas.");
+  console.log("ROTACIÓN SEMANAL COMPLETADA: activa=" + activeFinal.size + ", submissions=0, weekly_public=0.");
 }
 async function activeToMonthly() {
   const data = await snapshotCollections(["active_list", "monthly_list", "annual_list"]);
@@ -468,7 +500,8 @@ async function mergeWeeklyPublicIntoSubmissions() {
 }
 
 (async () => {
-  if (ACTION === "active_to_monthly") await activeToMonthly();
+  if (ACTION === "weekly_rotation") await runWeeklyRotation();
+  else if (ACTION === "active_to_monthly") await activeToMonthly();
   else if (ACTION === "annual_to_monthly") await annualToMonthly();
   else if (ACTION === "queue_to_active") await queueToActive();
   else if (ACTION === "queue_append_active") await queueAppendActive();
@@ -480,6 +513,10 @@ async function mergeWeeklyPublicIntoSubmissions() {
 })().catch(async error => {
   console.error(error);
   try {
+    if (ACTION === "weekly_rotation") await db.collection("settings").doc("weeklyRotationProgress").set({
+      requestId: String(process.env.ROTATION_REQUEST_ID || "").trim(), status: "error", step: 0,
+      message: String(error.message || error).slice(0, 700), updatedAt: Date.now()
+    }, { merge: true });
     await db.collection("settings").doc("manualListRotation").set({
       lastAction: ACTION, lastRunAt: now, lastStatus: "error",
       lastError: String(error.message || error).slice(0, 500)
