@@ -856,6 +856,7 @@
               <button type="button" onclick="triggerManualListRotation('active_to_monthly')" class="px-3 py-3 rounded-xl bg-amber-500/15 text-amber-200 border border-amber-500/40 font-bold text-xs">📦 Pasar lista activa → mensual</button>
               <button type="button" onclick="triggerManualListRotation('queue_to_active')" class="px-3 py-3 rounded-xl bg-amber-500/15 text-amber-200 border border-amber-500/40 font-bold text-xs">⬆️ Pasar cola semanal → activa</button>
               <button type="button" onclick="triggerManualListRotation('featured_to_queue')" class="px-3 py-3 rounded-xl bg-fuchsia-500/15 text-fuchsia-200 border border-fuchsia-500/40 font-bold text-xs">🌟 Añadir destacado → cola semanal</button>
+              <button type="button" onclick="triggerManualListRotation('merge_weekly_public_into_submissions')" class="px-3 py-3 rounded-xl bg-emerald-500/15 text-emerald-200 border border-emerald-500/40 font-bold text-xs">🔄 Unificar cola semanal (43 temas)</button>
             </div>
             <p id="manualListRotationStatus" class="text-xs text-zinc-300 bg-zinc-900/70 rounded-xl p-3">Listo para realizar la rotación manual en la app.</p>
             <p class="text-[10px] text-amber-100/90 bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">Primero pasa la lista activa a mensual. Después pasa la cola semanal a activa. Se guarda una copia de seguridad antes de cada operación.</p>
@@ -3058,6 +3059,10 @@
         featured_to_queue: {
           label: "añadir el TEMA DESTACADO a la COLA SEMANAL de la app",
           confirm: "Se añadirá el enlace guardado en Tema Destacado a submissions y weekly_public. Si ya está en la cola, no se duplicará. Se guardará una copia de seguridad. No se tocará Spotify."
+        },
+        merge_weekly_public_into_submissions: {
+          label: "unificar la cola semanal: 24 temas actuales + 19 anteriores",
+          confirm: "Se incorporarán a submissions los temas antiguos que falten, se actualizarán a 20/12/2026 las fechas anteriores al 18/12/2026 y se reconstruirá el espejo público con los mismos 43 temas, sin exponer correos. Se guardará una copia de seguridad verificada. No se tocarán active_list, mensual, anual ni Spotify."
         }
       };
       const item = definitions[action];
