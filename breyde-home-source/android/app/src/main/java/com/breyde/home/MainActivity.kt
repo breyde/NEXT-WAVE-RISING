@@ -296,17 +296,49 @@ fun HomeApp() {
                     if (code !in 200..299) throw Exception(JSONObject(raw).optString("detail", JSONObject(raw).optString("error", "Error de conexión")))
                     val arr = JSONObject(raw).optJSONArray("devices") ?: JSONArray()
                     val settings = JSONObject(prefs.getString("device_settings", "{}") ?: "{}")
-                    (0 until arr.length()).map { i ->
+                    val listed = (0 until arr.length()).map { i ->
                         val d = arr.getJSONObject(i)
                         val id = d.optString("id")
                         val saved = settings.optJSONObject(id) ?: JSONObject()
+                        val onlineValue = d.opt("online") ?: d.opt("is_online")
+                        val online = when (onlineValue) {
+                            is Boolean -> onlineValue
+                            is Number -> onlineValue.toInt() != 0
+                            is String -> onlineValue.equals("true", true) || onlineValue == "1"
+                            else -> false
+                        }
                         Device(
-                            id, d.optString("name", "Dispositivo"), d.optString("room").takeUnless { it.equals("null", true) } ?: "", d.optBoolean("online"),
+                            id, d.optString("name", "Dispositivo"), d.optString("room").takeUnless { it.equals("null", true) } ?: "", online,
                             d.optString("account"), d.optJSONArray("status") ?: JSONArray(),
                             saved.optString("name"), saved.optString("tab", "").takeUnless { it == "Otros" } ?: "",
                             saved.optString("type", "Dispositivo genérico"), saved.optString("icon", "Automático"),
                             saved.optString("controlStyle", "Estándar"), saved.optInt("controlSize", 100)
                         )
+                    }
+                    // Home controllers (especially energy breakers) need the live DP payload,
+                    // not the abbreviated status snapshot returned by the device-list endpoint.
+                    listed.map { device ->
+                        if (device.tab != "Home") device else {
+                            try {
+                                val statusConnection = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${device.id}/status").openConnection() as HttpURLConnection
+                                statusConnection.requestMethod = "GET"
+                                statusConnection.connectTimeout = 7000
+                                statusConnection.readTimeout = 9000
+                                statusConnection.setRequestProperty("x-api-key", apiKey)
+                                val statusCode = statusConnection.responseCode
+                                val statusRaw = (if (statusCode in 200..299) statusConnection.inputStream else statusConnection.errorStream).bufferedReader().use { it.readText() }
+                                statusConnection.disconnect()
+                                if (statusCode !in 200..299) device
+                                else {
+                                    val liveStatus = JSONObject(statusRaw).optJSONArray("status") ?: device.status
+                                    // A successful live status request confirms that Tuya can currently
+                                    // reach this device, even if the list endpoint's online flag is stale.
+                                    device.copy(online = true, status = liveStatus)
+                                }
+                            } catch (_: Exception) {
+                                device
+                            }
+                        }
                     }
                 }
                 devices = fetched
@@ -1403,46 +1435,67 @@ private fun PanelAction(icon: ImageVector, label: String, enabled: Boolean = tru
 
 @Composable
 private fun ElectricalReadout(status: JSONArray, modifier: Modifier = Modifier) {
-    data class Metric(val label: String, val value: Double, val unit: String, val digits: Int)
+    data class Metric(val label: String, val display: String)
     val metrics = remember(status.toString()) {
         val result = mutableListOf<Metric>()
-        val definitions = listOf(
-            Triple("cur_voltage", "V", 1),
-            Triple("cur_power", "W", 1),
-            Triple("cur_current", "A", 3)
+        val known = mapOf(
+            "cur_voltage" to Triple("Voltaje", "V", 10.0),
+            "cur_power" to Triple("Potencia", "W", 10.0),
+            "cur_current" to Triple("Consumo", "A", 1000.0),
+            "voltage" to Triple("Voltaje", "V", 1.0),
+            "active_power" to Triple("Potencia activa", "W", 1.0),
+            "power" to Triple("Potencia", "W", 1.0),
+            "current" to Triple("Corriente", "A", 1.0),
+            "frequency" to Triple("Frecuencia", "Hz", 1.0),
+            "power_factor" to Triple("Factor potencia", "", 1.0),
+            "total_forward_energy" to Triple("Energía total", "kWh", 100.0),
+            "add_ele" to Triple("Energía", "kWh", 100.0),
+            "forward_energy" to Triple("Energía", "kWh", 100.0)
+        )
+        val labels = mapOf(
+            "leakage_current" to "Fuga", "cur_leakage" to "Fuga",
+            "residual_current" to "Corriente residual", "temperature" to "Temperatura",
+            "switch" to "Interruptor", "overload" to "Sobrecarga",
+            "power_on" to "Alimentación", "voltage_a" to "Voltaje fase A",
+            "voltage_b" to "Voltaje fase B", "voltage_c" to "Voltaje fase C",
+            "current_a" to "Corriente fase A", "current_b" to "Corriente fase B",
+            "current_c" to "Corriente fase C", "power_a" to "Potencia fase A",
+            "power_b" to "Potencia fase B", "power_c" to "Potencia fase C"
         )
         for (i in 0 until status.length()) {
             val item = status.optJSONObject(i) ?: continue
             val code = item.optString("code").lowercase(Locale.ROOT)
-            val definition = definitions.firstOrNull { it.first == code } ?: continue
-            val raw = when (val v = item.opt("value")) {
-                is Number -> v.toDouble()
-                is String -> v.toDoubleOrNull()
+            val rawValue = item.opt("value")
+            val raw = when (rawValue) {
+                is Number -> rawValue.toDouble()
+                is String -> rawValue.toDoubleOrNull()
                 else -> null
             } ?: continue
-            val scaled = when (code) {
-                "cur_voltage" -> raw / 10.0
-                "cur_power" -> raw / 10.0
-                "cur_current" -> raw / 1000.0
-                else -> raw
+            if (!raw.isFinite()) continue
+            val spec = known[code]
+            val display = if (spec != null) {
+                val value = raw / spec.third
+                val digits = if (spec.second == "A") 2 else if (spec.second == "W") 1 else 1
+                "${spec.first}: ${String.format(Locale.US, "%.${digits}f", value)} ${spec.second}".trim()
+            } else {
+                val label = labels[code] ?: code.replace('_', ' ').replaceFirstChar { it.uppercase() }
+                "$label: ${String.format(Locale.US, "%.2f", raw)}"
             }
-            if (!scaled.isFinite() || scaled < 0.0) continue
-            result.add(Metric(definition.first, scaled, definition.second, if (definition.second == "A") 2 else 1))
+            result.add(Metric(code, display))
         }
         result.distinctBy { it.label }
     }
     if (metrics.isEmpty()) return
-    Surface(
-        color = Color(0x99202D43),
-        shape = RoundedCornerShape(7.dp),
-        modifier = modifier
-    ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 3.dp),
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            metrics.forEachIndexed { index, metric ->
-                if (index > 0) Text(" · ", color = Muted.copy(alpha = 0.55f), fontSize = 9.sp)
-                Text("${String.format(Locale.US, "%.${metric.digits}f", metric.value)} ${metric.unit}",
-                    color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    Surface(color = Color(0x99202D43), shape = RoundedCornerShape(7.dp), modifier = modifier) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            metrics.chunked(3).forEach { line ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    line.forEach { metric ->
+                        Text(metric.display, color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Medium,
+                            maxLines = 1, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                    repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }
