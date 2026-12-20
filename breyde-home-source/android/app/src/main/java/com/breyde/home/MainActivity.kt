@@ -257,6 +257,10 @@ fun HomeApp() {
         if (apiKey.isNotBlank() && devices.isEmpty()) refresh()
     }
 
+    LaunchedEffect(Unit) {
+        updateWeather()
+    }
+
     val visibleRaw = when (selectedTab) {
         "Home" -> devices
         "Luces" -> devices.filter { it.tab == "Luces" }
@@ -478,6 +482,93 @@ fun HomeApp() {
             saveDevice(it)
             editing = null
         })
+    }
+}
+
+@Composable
+private fun WeatherPanel(weather: WeatherSnapshot?, loading: Boolean, error: String, onRefresh: () -> Unit, modifier: Modifier = Modifier) {
+    val description = when (weather?.code) {
+        0 -> "Despejado"
+        1, 2 -> "Poco nuboso"
+        3 -> "Nublado"
+        45, 48 -> "Niebla"
+        51, 53, 55, 56, 57 -> "Llovizna"
+        61, 63, 65, 66, 67, 80, 81, 82 -> "Lluvia"
+        71, 73, 75, 77, 85, 86 -> "Nieve"
+        in 95..99 -> "Tormenta"
+        else -> "Tiempo actual"
+    }
+    val symbol = when (weather?.code) {
+        0, 1 -> "☀️"
+        2, 3 -> "🌤️"
+        45, 48 -> "🌫️"
+        51, 53, 55, 56, 57 -> "🌦️"
+        61, 63, 65, 66, 67, 80, 81, 82 -> "🌧️"
+        71, 73, 75, 77, 85, 86 -> "❄️"
+        in 95..99 -> "⛈️"
+        else -> "🌡️"
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(color = Panel, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("UBICACIÓN ACTUAL", fontSize = 10.sp, color = Accent, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Text("Tiempo local", fontSize = 13.sp, color = Muted)
+                    }
+                    IconButton(onClick = onRefresh, enabled = !loading) { Icon(Icons.Default.Refresh, "Actualizar tiempo", tint = Accent) }
+                }
+                when {
+                    loading -> {
+                        Spacer(Modifier.height(18.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = Accent)
+                            Spacer(Modifier.width(12.dp))
+                            Text("Obteniendo ubicación y tiempo…", color = Muted, fontSize = 13.sp)
+                        }
+                    }
+                    weather != null -> {
+                        Spacer(Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(symbol, fontSize = 54.sp)
+                            Spacer(Modifier.width(16.dp))
+                            Column {
+                                Text(String.format(java.util.Locale.getDefault(), "%.0f°", weather.temperature), fontSize = 48.sp, color = Ink, fontWeight = FontWeight.Light)
+                                Text(description, color = Accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Sensación térmica %.0f°".format(weather.feelsLike), color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        HorizontalDivider(color = Color(0xFF52627A).copy(alpha = .55f))
+                        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            WeatherMetric("HUMEDAD", "${weather.humidity}%", "💧")
+                            WeatherMetric("VIENTO", "%.0f km/h".format(weather.wind), "🌬️")
+                            WeatherMetric("LLUVIA", "%.1f mm".format(weather.precipitation), "🌧️")
+                        }
+                    }
+                    else -> {
+                        Spacer(Modifier.height(14.dp))
+                        Text(error.ifBlank { "Pulsa actualizar para consultar el tiempo de tu ubicación." }, color = Muted, fontSize = 13.sp)
+                        Spacer(Modifier.height(10.dp))
+                        Button(onClick = onRefresh, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263D5A), contentColor = Accent)) {
+                            Icon(Icons.Default.MyLocation, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("USAR MI UBICACIÓN")
+                        }
+                    }
+                }
+            }
+        }
+        Text("Datos meteorológicos actuales · Open-Meteo", color = Muted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun WeatherMetric(label: String, value: String, icon: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(icon, fontSize = 19.sp)
+        Text(value, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Muted, fontSize = 9.sp)
     }
 }
 
