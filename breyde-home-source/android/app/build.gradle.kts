@@ -10,8 +10,8 @@ android {
         applicationId = "com.breyde.home"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.2.7"
+        versionCode = 20
+        versionName = "1.2.8"
     }
     signingConfigs {
         create("breydeStable") {
