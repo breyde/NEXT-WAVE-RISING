@@ -86,7 +86,7 @@ data class WeatherSnapshot(val temperature: Double, val feelsLike: Double, val h
 data class Device(
     val id: String, val name: String, val room: String, val online: Boolean,
     val account: String, val status: JSONArray,
-    val customName: String = "", val tab: String = "Termo 🚿",
+    val customName: String = "", val tab: String = "",
     val type: String = "Dispositivo genérico", val icon: String = "Automático",
     val controlStyle: String = "Estándar", val controlSize: Int = 100
 ) {
@@ -268,7 +268,7 @@ fun HomeApp() {
                         Device(
                             id, d.optString("name", "Dispositivo"), d.optString("room").takeUnless { it.equals("null", true) } ?: "", d.optBoolean("online"),
                             d.optString("account"), d.optJSONArray("status") ?: JSONArray(),
-                            saved.optString("name"), saved.optString("tab", "Termo 🚿"),
+                            saved.optString("name"), saved.optString("tab", "").takeUnless { it == "Otros" } ?: "",
                             saved.optString("type", "Dispositivo genérico"), saved.optString("icon", "Automático"),
                             saved.optString("controlStyle", "Estándar"), saved.optInt("controlSize", 100)
                         )
@@ -845,7 +845,6 @@ private fun NeonTabHeader(
         "Luces" -> "Iluminación de tu hogar"
         "Calefacción" -> "Clima y temperatura"
         "Coche" -> "Carga y dispositivos del vehículo"
-        "Otros" -> "Dispositivos y automatización"
         else -> "Diseño y preferencias"
     }
     Surface(
@@ -1260,8 +1259,8 @@ private fun DeviceEditor(device: Device, onDismiss: () -> Unit, onSave: (Device)
                 ExposedDropdownMenuBox(expanded = tabExpanded, onExpandedChange = { tabExpanded = !tabExpanded }) {
                     OutlinedTextField(value = tab, onValueChange = {}, readOnly = true, label = { Text("Pestaña") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(tabExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
                     ExposedDropdownMenu(expanded = tabExpanded, onDismissRequest = { tabExpanded = false }) {
-                        listOf("Termo 🚿", "Luces", "Calefacción", "Coche").forEach { option ->
-                            DropdownMenuItem(text = { Text(option) }, onClick = { tab = option; tabExpanded = false })
+                        listOf("Sin asignar", "Termo 🚿", "Luces", "Calefacción", "Coche").forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = { tab = if (option == "Sin asignar") "" else option; tabExpanded = false })
                         }
                     }
                 }
