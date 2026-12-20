@@ -1,4 +1,4 @@
-name: Lanzadera BREYDE HOME 1.2.0 botones 3D
+name: Lanzadera BREYDE HOME 1.2.0 (fix timeout import) botones 3D
 # Rebuild with neon tab redesign and independent per-tab layout controls.
 on:
   push:
