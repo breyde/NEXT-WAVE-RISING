@@ -4,7 +4,7 @@ const SERVICE_ACCOUNT = process.env.FIREBASE_SERVICE_ACCOUNT;
 const EXPECTED_FIREBASE_PROJECT = "pruebas-73346";
 const ACTION = String(process.env.MANUAL_LIST_ACTION || "none").toLowerCase();
 if (!SERVICE_ACCOUNT) throw new Error("Falta FIREBASE_SERVICE_ACCOUNT.");
-if (!["active_to_monthly", "queue_to_active", "queue_append_active", "featured_to_queue", "annual_to_monthly"].includes(ACTION)) {
+if (!["active_to_monthly", "queue_to_active", "queue_append_active", "featured_to_queue", "merge_weekly_public_into_submissions", "annual_to_monthly"].includes(ACTION)) {
   throw new Error("Acción de rotación manual no válida: " + ACTION);
 }
 const serviceAccount = JSON.parse(SERVICE_ACCOUNT);
@@ -327,12 +327,139 @@ async function queueToActive() {
   }
 }
 
+
+async function mergeWeeklyPublicIntoSubmissions() {
+  const cutoff = Date.parse("2026-12-18T00:00:00+01:00");
+  const madridDateTime = new Date(now).toLocaleString("es-ES", { timeZone: "Europe/Madrid" });
+  const [queueSnap, publicSnap] = await Promise.all([
+    db.collection("submissions").get(),
+    db.collection("weekly_public").get()
+  ]);
+  const queue = queueSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  const publicRows = publicSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  console.log("Antes de unificar: submissions=" + queue.length + ", weekly_public=" + publicRows.length);
+  if (queue.length !== 24 || publicRows.length !== 19) {
+    throw new Error("Conteos distintos de los confirmados (24 + 19). No se ha modificado ninguna colección.");
+  }
+
+  const normalizeUrl = value => String(value || "").trim().split("?")[0].replace(/\\/$/, "");
+  const urlToId = new Map();
+  for (const item of queue) {
+    const url = normalizeUrl(item.url);
+    if (url && urlToId.has(url)) throw new Error("Hay canciones duplicadas por URL dentro de submissions. Se cancela sin cambios.");
+    if (url) urlToId.set(url, item.id);
+  }
+
+  const additions = [];
+  for (const item of publicRows) {
+    const url = normalizeUrl(item.url);
+    if (url && urlToId.has(url)) {
+      throw new Error("Una de las 19 canciones públicas ya existe en submissions. Se cancela para no alterar el total de 43.");
+    }
+    let id = item.id;
+    if (queueSnap.docs.some(doc => doc.id === id)) id = "weekly_public_legacy_" + id;
+    if (url) urlToId.set(url, id);
+    additions.push({ id, data: Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id")) });
+  }
+  if (queue.length + additions.length !== 43) {
+    throw new Error("La combinación no produce exactamente 43 canciones. No se ha modificado ninguna colección.");
+  }
+
+  const isBeforeCutoff = item => {
+    let stamp = item.timestamp;
+    if (stamp && typeof stamp.toMillis === "function") stamp = stamp.toMillis();
+    stamp = Number(stamp || 0);
+    if (stamp > 0) return stamp < cutoff;
+    const raw = String(item.dateString || "").trim();
+    const m = raw.match(/^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})/);
+    if (m) return Date.UTC(Number(m[3]), Number(m[2])-1, Number(m[1])) < Date.UTC(2026,11,18);
+    const parsed = Date.parse(raw);
+    return Number.isFinite(parsed) && parsed < cutoff;
+  };
+
+  const finalRows = [...queue, ...additions].map(item => {
+    const data = Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id"));
+    if (isBeforeCutoff(data)) {
+      data.timestamp = now;
+      data.dateString = madridDateTime;
+    }
+    return { id: item.id, data };
+  });
+
+  const backupRef = db.collection("backups").doc("weekly_queue_unification_" + suffix);
+  await backupRef.set({
+    scope: "weekly_queue_unification",
+    action: ACTION,
+    timestamp: now,
+    dateString: madridDateTime,
+    counts: { submissions: queue.length, weekly_public: publicRows.length, expectedFinal: 43 },
+    collections: { submissions: queue, weekly_public: publicRows }
+  }, { merge: false });
+  const backupSnap = await backupRef.get();
+  if (!backupSnap.exists ||
+      backupSnap.data().collections.submissions.length !== queue.length ||
+      backupSnap.data().collections.weekly_public.length !== publicRows.length) {
+    throw new Error("La copia de seguridad no se ha verificado. No se ha modificado ninguna lista.");
+  }
+  console.log("Copia de seguridad verificada: " + backupRef.id);
+
+  const oldPublicById = new Map(publicRows.map(item => [item.id, item]));
+  const operations = [];
+  const submissionsRef = db.collection("submissions");
+  const publicRef = db.collection("weekly_public");
+  for (const item of additions) operations.push({ type: "set", ref: submissionsRef.doc(item.id), data: item.data });
+  for (const item of finalRows) {
+    const original = queue.find(x => x.id === item.id);
+    if (original && Number(item.data.timestamp || 0) !== Number(original.timestamp || 0)) {
+      operations.push({ type: "update", ref: submissionsRef.doc(item.id), data: {
+        timestamp: item.data.timestamp, dateString: item.data.dateString
+      }});
+    }
+  }
+
+  const privateKeys = new Set(["email", "voters", "ip", "ipAddress", "userAgent"]);
+  const safePublicData = value => Object.fromEntries(Object.entries(value).filter(([key]) => !privateKeys.has(key)));
+  const publicRowsFinal = finalRows.map(item => {
+    const previousPublic = oldPublicById.get(item.id) || {};
+    return {
+      id: item.id,
+      data: { ...safePublicData(previousPublic), ...safePublicData(item.data) }
+    };
+  });
+  const finalIds = new Set(publicRowsFinal.map(item => item.id));
+  for (const item of publicRowsFinal) operations.push({ type: "set", ref: publicRef.doc(item.id), data: item.data });
+  for (const item of publicRows) if (!finalIds.has(item.id)) {
+    operations.push({ type: "delete", ref: publicRef.doc(item.id) });
+  }
+
+  for (let i = 0; i < operations.length; i += 400) {
+    const batch = db.batch();
+    for (const op of operations.slice(i, i + 400)) {
+      if (op.type === "set") batch.set(op.ref, op.data, { merge: false });
+      else if (op.type === "update") batch.update(op.ref, op.data);
+      else batch.delete(op.ref);
+    }
+    await batch.commit();
+  }
+
+  const [queueCheck, publicCheck] = await Promise.all([submissionsRef.get(), publicRef.get()]);
+  const queueIds = new Set(queueCheck.docs.map(doc => doc.id));
+  const publicIds = new Set(publicCheck.docs.map(doc => doc.id));
+  const mismatch = [...queueIds].some(id => !publicIds.has(id)) || [...publicIds].some(id => !queueIds.has(id));
+  if (queueCheck.size !== 43 || publicCheck.size !== 43 || mismatch) {
+    throw new Error("Verificación posterior fallida: submissions=" + queueCheck.size +
+      ", weekly_public=" + publicCheck.size + ". La copia de seguridad está disponible: " + backupRef.id);
+  }
+  console.log("Correcto: submissions=43 y weekly_public=43, con los mismos IDs. Fechas anteriores al 18/12/2026 actualizadas al 20/12/2026. Correos excluidos del espejo público. Spotify y listas active/monthly/annual intactas.");
+}
+
 (async () => {
   if (ACTION === "active_to_monthly") await activeToMonthly();
   else if (ACTION === "annual_to_monthly") await annualToMonthly();
   else if (ACTION === "queue_to_active") await queueToActive();
   else if (ACTION === "queue_append_active") await queueAppendActive();
   else if (ACTION === "featured_to_queue") await featuredToQueue();
+  else if (ACTION === "merge_weekly_public_into_submissions") await mergeWeeklyPublicIntoSubmissions();
   await db.collection("settings").doc("manualListRotation").set({
     lastAction: ACTION, lastRunAt: now, lastStatus: "success"
   }, { merge: true });
