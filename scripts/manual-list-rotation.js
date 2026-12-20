@@ -76,17 +76,21 @@ async function updateWeeklyRotationProgress(requestId, status, step, message) {
 async function runWeeklyRotation() {
   const requestId = String(process.env.ROTATION_REQUEST_ID || "").trim();
   if (!requestId) throw new Error("Falta el identificador de esta rotación semanal.");
-  await updateWeeklyRotationProgress(requestId, "running", 1, "Preparando copia de seguridad y moviendo la lista activa a mensual.");
+  // Preflight: evitar iniciar una rotación que no pueda completarse por falta de tema destacado.
+  const [activePreflight, editionSnap] = await Promise.all([
+    db.collection("active_list").get(), db.collection("settings").doc("activeEdition").get()
+  ]);
+  if (activePreflight.empty) throw new Error("La lista activa está vacía. No se ha iniciado la rotación.");
+  const edition = editionSnap.exists ? editionSnap.data() : {};
+  const featuredUrl = String(edition.trackUrl || "").trim().split("?")[0];
+  const featuredMatch = featuredUrl.match(/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/([A-Za-z0-9]{22})/);
+  if (!featuredMatch) throw new Error("No hay un enlace válido guardado en Tema Destacado. No se ha movido ninguna lista.");
+  const featuredTrackId = featuredMatch[1];
+  await updateWeeklyRotationProgress(requestId, "running", 1, "Comprobaciones previas correctas. Guardando copia de seguridad y moviendo la lista activa a mensual.");
   console.log("ROTACIÓN SEMANAL · PASO 1/3: lista activa → mensual");
   await activeToMonthly();
   await updateWeeklyRotationProgress(requestId, "running", 2, "Lista activa archivada. Incorporando el tema destacado a la cola semanal.");
   console.log("ROTACIÓN SEMANAL · PASO 2/3: tema destacado → cola semanal");
-  const editionSnap = await db.collection("settings").doc("activeEdition").get();
-  const edition = editionSnap.exists ? editionSnap.data() : {};
-  const featuredUrl = String(edition.trackUrl || "").trim().split("?")[0];
-  const featuredMatch = featuredUrl.match(/open\.spotify\.com\/(?:intl-[a-z]{2}\/)?track\/([A-Za-z0-9]{22})/);
-  if (!featuredMatch) throw new Error("No hay un enlace válido guardado en Tema Destacado. La lista activa ya está en mensual y la copia de seguridad está guardada.");
-  const featuredTrackId = featuredMatch[1];
   const [queueNow, publicNow] = await Promise.all([db.collection("submissions").get(), db.collection("weekly_public").get()]);
   const alreadyQueued = [...queueNow.docs, ...publicNow.docs].some(doc => String(doc.data().url || "").split("?")[0].includes(featuredTrackId));
   if (alreadyQueued) console.log("El tema destacado ya estaba en la cola semanal; se evita duplicarlo.");
