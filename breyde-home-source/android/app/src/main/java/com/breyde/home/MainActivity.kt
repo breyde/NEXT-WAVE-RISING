@@ -320,7 +320,7 @@ fun HomeApp() {
                 // Show the complete device list immediately. Live Home telemetry is fetched
                 // separately so a slow controller can never block readers for every other device.
                 devices = fetched
-                fetched.filter { it.tab == "Home" }.forEach { device ->
+                fetched.forEach { device ->
                     scope.launch {
                         val liveStatus = try {
                             withContext(Dispatchers.IO) {
@@ -1346,12 +1346,14 @@ private fun PanelControlCard(d: Device, switch: Triple<String, Boolean, String>?
         }.toMap()
     }
     fun v(vararg keys: String): Double? = keys.firstNotNullOfOrNull { data[it] }
-    val power = v("cur_power")?.div(10000.0)?.let { String.format(Locale.US, "%.3f kW", it) } ?: "—"
-    val voltage = v("cur_voltage")?.div(10.0)?.let { String.format(Locale.US, "%.0f V", it) } ?: "—"
-    val current = v("cur_current")?.div(1000.0)?.let { String.format(Locale.US, "%.1f A", it) } ?: "—"
-    val leakage = v("leakage_current", "cur_leakage")?.let { String.format(Locale.US, "%.2f A", it) } ?: "—"
-    val total = v("total_forward_energy_kwh", "forward_energy_kwh")?.let { String.format(Locale.US, "%,.2f", it) } ?: "—"
-    val balance = v("balance_energy_kwh")?.let { String.format(Locale.US, "%,.2f kWh", it) } ?: "—"
+    // Tuya meter DPs: cur_* values are scaled; generic values are already in SI units.
+    val powerKw = v("cur_power")?.div(10000.0) ?: v("active_power", "power")?.div(1000.0)
+    val power = powerKw?.let { String.format(Locale.US, "%.3f kW", it) } ?: "—"
+    val voltage = (v("cur_voltage")?.div(10.0) ?: v("voltage", "voltage_a", "voltage_phase_a"))?.let { String.format(Locale.US, "%.1f V", it) } ?: "—"
+    val current = (v("cur_current")?.div(1000.0) ?: v("current", "electric_current", "current_a"))?.let { String.format(Locale.US, "%.2f A", it) } ?: "—"
+    val leakage = (v("leakage_current", "cur_leakage", "residual_current")?.let { if (data.containsKey("cur_leakage")) it / 1000.0 else it })?.let { String.format(Locale.US, "%.3f A", it) } ?: "—"
+    val total = (v("total_forward_energy_kwh", "forward_energy_kwh") ?: v("total_forward_energy", "add_ele", "forward_energy")?.div(100.0))?.let { String.format(Locale.US, "%,.2f", it) } ?: "—"
+    val balance = (v("balance_energy_kwh", "balance_energy")?.let { if (data.containsKey("balance_energy")) it / 100.0 else it })?.let { String.format(Locale.US, "%,.2f kWh", it) } ?: "—"
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(color=Color(0xFF142B3D), shape=shape, shadowElevation=22.dp,
             modifier=Modifier.fillMaxWidth(scale).aspectRatio(1f).border(1.dp, Color(0xFF8BD7F0).copy(alpha=.48f), shape)) {
@@ -1393,14 +1395,11 @@ private fun PanelControlCard(d: Device, switch: Triple<String, Boolean, String>?
                             PanelMetric(Icons.Default.Shield, "Leakage Current", leakage, Modifier.weight(1f))
                         }
                     }
-                    Row(Modifier.fillMaxWidth().background(Color(0x332D526A), RoundedCornerShape(8.dp)).padding(6.dp), verticalAlignment=Alignment.CenterVertically) {
-                        Column(Modifier.weight(.9f)) {
-                            Text("— kWh", color=Color.White, fontSize=11.sp, fontWeight=FontWeight.Bold)
-                            Text("Histórico horario no disponible", color=Color(0xFFB6C8D4), fontSize=6.sp, maxLines=1)
-                        }
-                        Row(Modifier.weight(1.1f).height(20.dp), horizontalArrangement=Arrangement.spacedBy(2.dp), verticalAlignment=Alignment.Bottom) {
-                            repeat(24) { Box(Modifier.weight(1f).fillMaxHeight(.22f).background(Color(0x668BA8BA), RoundedCornerShape(topStart=2.dp, topEnd=2.dp))) }
-                        }
+                    Row(Modifier.fillMaxWidth().background(Color(0x332D526A), RoundedCornerShape(8.dp)).padding(7.dp), verticalAlignment=Alignment.CenterVertically) {
+                        Text(
+                            if (d.status.length() > 0) "Lecturas actuales del dispositivo" else "Esperando lecturas reales del contador",
+                            color=Color(0xFFB6C8D4), fontSize=8.sp, maxLines=1
+                        )
                     }
                     HorizontalDivider(color=Color(0x558BA8BA), thickness=.7.dp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceEvenly, verticalAlignment=Alignment.CenterVertically) {
