@@ -268,7 +268,7 @@ fun HomeApp() {
                         Device(
                             id, d.optString("name", "Dispositivo"), d.optString("room").takeUnless { it.equals("null", true) } ?: "", d.optBoolean("online"),
                             d.optString("account"), d.optJSONArray("status") ?: JSONArray(),
-                            saved.optString("name"), saved.optString("tab", "Termo 🚿").let { if (it == "Otros") "Termo 🚿" else it },
+                            saved.optString("name"), saved.optString("tab", "Termo 🚿"),
                             saved.optString("type", "Dispositivo genérico"), saved.optString("icon", "Automático"),
                             saved.optString("controlStyle", "Estándar"), saved.optInt("controlSize", 100)
                         )
