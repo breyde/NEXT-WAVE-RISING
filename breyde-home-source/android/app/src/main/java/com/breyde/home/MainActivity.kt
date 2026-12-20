@@ -1,8 +1,17 @@
 package com.breyde.home
 
 import android.os.Bundle
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -58,7 +67,7 @@ private val NeonViolet = Color(0xFFB65CFF)
 private val Panel = Color(0xCC17243A)
 private val CardDark = Color(0xD91B2940)
 
-private val tabs = listOf("Home", "Luces", "Calefacción", "Coche", "Otros", "Configuración")
+private val tabs = listOf("Home", "Luces", "Calefacción", "Coche", "Termo 🚿", "Configuración")
 private val types = listOf(
     "Dispositivo genérico", "Bombilla", "Luz RGB", "Tira LED", "Plafón", "Foco", "Interruptor",
     "Regulador de luz", "Enchufe inteligente", "Relé", "Interruptor doble", "Medidor de consumo",
@@ -72,10 +81,12 @@ private val types = listOf(
 )
 private val iconNames = listOf("Automático", "💡 Luz", "🔌 Enchufe", "🌡️ Termostato", "🚘 Coche", "🌀 Ventilador", "🔒 Cerradura", "🪟 Persiana", "📷 Cámara", "🚨 Alarma", "💧 Agua", "🌱 Sensor", "📺 TV", "🔊 Altavoz", "⚡ Energía", "🏠 Casa")
 
+data class WeatherSnapshot(val temperature: Double, val feelsLike: Double, val humidity: Int, val wind: Double, val precipitation: Double, val code: Int)
+
 data class Device(
     val id: String, val name: String, val room: String, val online: Boolean,
     val account: String, val status: JSONArray,
-    val customName: String = "", val tab: String = "Otros",
+    val customName: String = "", val tab: String = "Termo 🚿",
     val type: String = "Dispositivo genérico", val icon: String = "Automático",
     val controlStyle: String = "Estándar", val controlSize: Int = 100
 ) {
@@ -127,6 +138,73 @@ fun HomeApp() {
     var showAlerts by remember { mutableStateOf(false) }
     var orderJson by remember { mutableStateOf(JSONObject(prefs.getString("device_orders", "{}") ?: "{}")) }
     val scope = rememberCoroutineScope()
+    var weather by remember { mutableStateOf<WeatherSnapshot?>(null) }
+    var weatherLoading by remember { mutableStateOf(false) }
+    var weatherError by remember { mutableStateOf("") }
+    val locationManager = remember { context.getSystemService(Context.LOCATION_SERVICE) as LocationManager }
+
+    fun loadWeatherAt(location: Location) {
+        weatherLoading = true
+        weatherError = ""
+        scope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val endpoint = "https://api.open-meteo.com/v1/forecast?latitude=" + location.latitude +
+                        "&longitude=" + location.longitude +
+                        "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&timezone=auto"
+                    val connection = URL(endpoint).openConnection() as HttpURLConnection
+                    connection.connectTimeout = 12000
+                    connection.readTimeout = 15000
+                    val raw = connection.inputStream.bufferedReader().use { it.readText() }
+                    connection.disconnect()
+                    val current = JSONObject(raw).getJSONObject("current")
+                    WeatherSnapshot(current.optDouble("temperature_2m"), current.optDouble("apparent_temperature"),
+                        current.optInt("relative_humidity_2m"), current.optDouble("wind_speed_10m"),
+                        current.optDouble("precipitation"), current.optInt("weather_code"))
+                }
+                weather = result
+            } catch (_: Exception) {
+                weatherError = "No se pudo cargar el tiempo. Comprueba la conexión e inténtalo de nuevo."
+            }
+            weatherLoading = false
+        }
+    }
+
+    fun requestWeatherLocation() {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) {
+            weatherError = "Necesito permiso de ubicación para mostrar el tiempo de donde estás."
+            return
+        }
+        try {
+            val provider = if (fine && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                locationManager.getCurrentLocation(provider, null, context.mainExecutor) { location ->
+                    if (location != null) loadWeatherAt(location)
+                    else weatherError = "No se pudo obtener tu ubicación. Activa la ubicación del móvil y vuelve a intentarlo."
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                val location = locationManager.getLastKnownLocation(provider)
+                if (location != null) loadWeatherAt(location)
+                else weatherError = "Activa la ubicación del móvil y vuelve a intentarlo."
+            }
+        } catch (_: Exception) {
+            weatherError = "No se pudo acceder a la ubicación del móvil."
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.any { it }) requestWeatherLocation()
+        else weatherError = "Permiso de ubicación denegado. Puedes activarlo en los ajustes del móvil."
+    }
+    fun updateWeather() {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) requestWeatherLocation()
+        else locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+    }
 
     fun orderedFor(tab: String, source: List<Device>): List<Device> {
         val ids = orderJson.optJSONArray(tab) ?: return source
@@ -190,7 +268,7 @@ fun HomeApp() {
                         Device(
                             id, d.optString("name", "Dispositivo"), d.optString("room").takeUnless { it.equals("null", true) } ?: "", d.optBoolean("online"),
                             d.optString("account"), d.optJSONArray("status") ?: JSONArray(),
-                            saved.optString("name"), saved.optString("tab", "Otros"),
+                            saved.optString("name"), saved.optString("tab", "Termo 🚿").let { if (it == "Otros") "Termo 🚿" else it },
                             saved.optString("type", "Dispositivo genérico"), saved.optString("icon", "Automático"),
                             saved.optString("controlStyle", "Estándar"), saved.optInt("controlSize", 100)
                         )
@@ -257,16 +335,18 @@ fun HomeApp() {
         if (apiKey.isNotBlank() && devices.isEmpty()) refresh()
     }
 
+    LaunchedEffect(Unit) { updateWeather() }
+
     LaunchedEffect(Unit) {
         updateWeather()
     }
 
     val visibleRaw = when (selectedTab) {
-        "Home" -> devices
+        "Home" -> emptyList()
         "Luces" -> devices.filter { it.tab == "Luces" }
         "Calefacción" -> devices.filter { it.tab == "Calefacción" }
         "Coche" -> devices.filter { it.tab == "Coche" }
-        "Otros" -> devices.filter { it.tab == "Otros" }
+        "Termo 🚿" -> devices.filter { it.tab == "Termo 🚿" }
         else -> emptyList()
     }
     val visible = orderedFor(selectedTab, visibleRaw)
@@ -276,7 +356,7 @@ fun HomeApp() {
             containerColor = Canvas,
             bottomBar = {
                 NavigationBar(containerColor = Color(0xE817243A), tonalElevation = 12.dp) {
-                    val icons = listOf(Icons.Default.Home, Icons.Default.Lightbulb, Icons.Default.Thermostat, Icons.Default.DirectionsCar, Icons.Default.MoreHoriz, Icons.Default.Settings)
+                    val icons = listOf(Icons.Default.Home, Icons.Default.Lightbulb, Icons.Default.Thermostat, Icons.Default.DirectionsCar, Icons.Default.WaterDrop, Icons.Default.Settings)
                     tabs.forEachIndexed { index, tab ->
                         NavigationBarItem(
                             selected = selectedTab == tab,
@@ -299,25 +379,23 @@ fun HomeApp() {
                         selectedTab = "Configuración"
                         arranging = false
                     },
-                    onRefresh = { refresh() },
+                    onRefresh = { if (selectedTab == "Home") updateWeather() else refresh() },
                     onAlerts = { showAlerts = true }
                 )
 
                 if (selectedTab == "Home") {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        SummaryCard("DISPOSITIVOS", devices.size.toString(), Icons.Default.Devices, Modifier.weight(1f))
-                        SummaryCard("EN LÍNEA", devices.count { it.online }.toString(), Icons.Default.Wifi, Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    Text("Tu hogar", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    Text("Todos tus dispositivos en un solo lugar", fontSize = 12.sp, color = Muted)
+                    Spacer(Modifier.height(8.dp))
+                    Text("El tiempo ahora", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text("Condiciones meteorológicas en tu ubicación actual", fontSize = 12.sp, color = Muted)
+                    Spacer(Modifier.height(14.dp))
                 } else if (selectedTab != "Configuración") {
                     Text(
                         when (selectedTab) {
                             "Luces" -> "Iluminación de tu hogar"
                             "Calefacción" -> "Clima y temperatura"
                             "Coche" -> "Carga y dispositivos del vehículo"
-                            else -> "Dispositivos aún sin clasificar"
+                            "Termo 🚿" -> "Termo y agua caliente"
+                            else -> ""
                         }, fontSize = 13.sp, color = Muted
                     )
                 }
@@ -329,7 +407,10 @@ fun HomeApp() {
                     }
                 }
 
-                if (selectedTab == "Coche") {
+                if (selectedTab == "Home") {
+                    WeatherPanel(weather = weather, loading = weatherLoading, error = weatherError,
+                        onRefresh = { updateWeather() }, modifier = Modifier.weight(1f).fillMaxWidth())
+                } else if (selectedTab == "Coche") {
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(top = 8.dp, bottom = 22.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
                         item { CarHeroPanel(devices = visible) }
                         if (visible.isEmpty()) item { EmptyCategory("Coche") }
@@ -593,7 +674,7 @@ private fun SettingsPanel(
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink, unfocusedTextColor = Ink, focusedBorderColor = Accent, unfocusedBorderColor = Muted, focusedLabelColor = Accent, unfocusedLabelColor = Muted))
                     ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        listOf("Home", "Luces", "Calefacción", "Coche", "Otros").forEach { tab ->
+                        listOf("Home", "Luces", "Calefacción", "Coche", "Termo 🚿").forEach { tab ->
                             DropdownMenuItem(text = { Text(tab) }, onClick = { onConfigTabChange(tab); expanded = false })
                         }
                     }
@@ -1179,7 +1260,7 @@ private fun DeviceEditor(device: Device, onDismiss: () -> Unit, onSave: (Device)
                 ExposedDropdownMenuBox(expanded = tabExpanded, onExpandedChange = { tabExpanded = !tabExpanded }) {
                     OutlinedTextField(value = tab, onValueChange = {}, readOnly = true, label = { Text("Pestaña") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(tabExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
                     ExposedDropdownMenu(expanded = tabExpanded, onDismissRequest = { tabExpanded = false }) {
-                        listOf("Otros", "Luces", "Calefacción", "Coche").forEach { option ->
+                        listOf("Termo 🚿", "Luces", "Calefacción", "Coche").forEach { option ->
                             DropdownMenuItem(text = { Text(option) }, onClick = { tab = option; tabExpanded = false })
                         }
                     }
