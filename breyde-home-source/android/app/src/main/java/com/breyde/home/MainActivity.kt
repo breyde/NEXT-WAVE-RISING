@@ -1443,16 +1443,34 @@ private fun ElectricalReadout(status: JSONArray, modifier: Modifier = Modifier) 
     val metrics = remember(status.toString()) {
         val result = mutableListOf<Metric>()
         val known = mapOf(
+            // Tuya energy-meter DPs (raw values use the device-specific scales below).
             "cur_voltage" to Triple("Voltaje", "V", 10.0),
             "cur_power" to Triple("Potencia", "W", 10.0),
-            "cur_current" to Triple("Consumo", "A", 1000.0),
+            "cur_current" to Triple("Amperaje", "A", 1000.0),
+            // Common SI aliases returned by plugs, relays and smart breakers.
             "voltage" to Triple("Voltaje", "V", 1.0),
-            "active_power" to Triple("Potencia activa", "W", 1.0),
+            "voltage_a" to Triple("Voltaje fase A", "V", 1.0),
+            "voltage_b" to Triple("Voltaje fase B", "V", 1.0),
+            "voltage_c" to Triple("Voltaje fase C", "V", 1.0),
+            "voltage_phase_a" to Triple("Voltaje fase A", "V", 1.0),
+            "voltage_phase_b" to Triple("Voltaje fase B", "V", 1.0),
+            "voltage_phase_c" to Triple("Voltaje fase C", "V", 1.0),
+            "active_power" to Triple("Potencia", "W", 1.0),
             "power" to Triple("Potencia", "W", 1.0),
-            "current" to Triple("Corriente", "A", 1.0),
+            "power_a" to Triple("Potencia fase A", "W", 1.0),
+            "power_b" to Triple("Potencia fase B", "W", 1.0),
+            "power_c" to Triple("Potencia fase C", "W", 1.0),
+            "power_kw" to Triple("Potencia", "W", 0.001),
+            "current" to Triple("Amperaje", "A", 1.0),
+            "electric_current" to Triple("Amperaje", "A", 1.0),
+            "current_a" to Triple("Amperaje fase A", "A", 1.0),
+            "current_b" to Triple("Amperaje fase B", "A", 1.0),
+            "current_c" to Triple("Amperaje fase C", "A", 1.0),
             "frequency" to Triple("Frecuencia", "Hz", 1.0),
             "power_factor" to Triple("Factor potencia", "", 1.0),
             "total_forward_energy" to Triple("Energía total", "kWh", 100.0),
+            "total_forward_energy_kwh" to Triple("Energía total", "kWh", 1.0),
+            "forward_energy_kwh" to Triple("Energía", "kWh", 1.0),
             "add_ele" to Triple("Energía", "kWh", 100.0),
             "forward_energy" to Triple("Energía", "kWh", 100.0)
         )
