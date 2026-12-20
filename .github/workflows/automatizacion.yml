@@ -31,6 +31,11 @@ on:
           - annual
           - all
         default: none
+      rotation_request_id:
+        description: "Identificador de seguimiento de la rotación semanal"
+        required: false
+        type: string
+        default: ""
       manual_list_action:
         description: "Rotación manual de las listas internas de Firebase"
         required: false
@@ -43,6 +48,7 @@ on:
           - featured_to_queue
           - merge_weekly_public_into_submissions
           - annual_to_monthly
+          - weekly_rotation
         default: none
 
 permissions:
@@ -106,6 +112,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.manual_list_action != 'none' && env.FIREBASE_SERVICE_ACCOUNT != ''
         env:
           MANUAL_LIST_ACTION: ${{ inputs.manual_list_action }}
+          ROTATION_REQUEST_ID: ${{ inputs.rotation_request_id }}
         run: npm run manual-list-rotation
 
       - name: Sincronizar playlists privadas de Spotify
