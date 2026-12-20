@@ -18,11 +18,9 @@ jobs:
       BREYDE_HOME_KEY_PASSWORD: ${{ secrets.BREYDE_AI_KEY_PASSWORD }}
     steps:
       - name: Check existing BREYDE credentials and source token
-        env:
-          SOURCE_TOKEN: ${{ secrets.TVSCREEN_REPO_TOKEN }}
         run: |
           set -euo pipefail
-          for name in BREYDE_HOME_KEYSTORE_BASE64 BREYDE_HOME_STORE_PASSWORD BREYDE_HOME_KEY_ALIAS BREYDE_HOME_KEY_PASSWORD SOURCE_TOKEN; do
+          for name in BREYDE_HOME_KEYSTORE_BASE64 BREYDE_HOME_STORE_PASSWORD BREYDE_HOME_KEY_ALIAS BREYDE_HOME_KEY_PASSWORD; do
             if [ -z "${!name}" ]; then
               echo "::error::Falta el secreto requerido: $name"
               exit 1
@@ -31,9 +29,7 @@ jobs:
       - name: Checkout BREYDE HOME source
         uses: actions/checkout@v4
         with:
-          repository: breyde/BREYDE-HOME
-          ref: main
-          token: ${{ secrets.TVSCREEN_REPO_TOKEN }}
+          ref: feature/breyde-home-source
           path: home-source
           persist-credentials: false
       - name: Set up Java 17 and Android SDK
