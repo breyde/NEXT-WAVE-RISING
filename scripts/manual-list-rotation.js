@@ -342,7 +342,7 @@ async function mergeWeeklyPublicIntoSubmissions() {
     throw new Error("Conteos distintos de los confirmados (24 + 19). No se ha modificado ninguna colección.");
   }
 
-  const normalizeUrl = value => String(value || "").trim().split("?")[0].replace(/\\/$/, "");
+  const normalizeUrl = value => String(value || "").trim().split("?")[0].replace(/\/$/, "");
   const urlToId = new Map();
   for (const item of queue) {
     const url = normalizeUrl(item.url);
@@ -371,7 +371,7 @@ async function mergeWeeklyPublicIntoSubmissions() {
     stamp = Number(stamp || 0);
     if (stamp > 0) return stamp < cutoff;
     const raw = String(item.dateString || "").trim();
-    const m = raw.match(/^(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})/);
+    const m = raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
     if (m) return Date.UTC(Number(m[3]), Number(m[2])-1, Number(m[1])) < Date.UTC(2026,11,18);
     const parsed = Date.parse(raw);
     return Number.isFinite(parsed) && parsed < cutoff;
@@ -407,13 +407,17 @@ async function mergeWeeklyPublicIntoSubmissions() {
   const operations = [];
   const submissionsRef = db.collection("submissions");
   const publicRef = db.collection("weekly_public");
-  for (const item of additions) operations.push({ type: "set", ref: submissionsRef.doc(item.id), data: item.data });
+  const existingQueueIds = new Set(queue.map(item => item.id));
   for (const item of finalRows) {
-    const original = queue.find(x => x.id === item.id);
-    if (original && Number(item.data.timestamp || 0) !== Number(original.timestamp || 0)) {
-      operations.push({ type: "update", ref: submissionsRef.doc(item.id), data: {
-        timestamp: item.data.timestamp, dateString: item.data.dateString
-      }});
+    if (!existingQueueIds.has(item.id)) {
+      operations.push({ type: "set", ref: submissionsRef.doc(item.id), data: item.data });
+    } else {
+      const original = queue.find(x => x.id === item.id);
+      if (original && isBeforeCutoff(original)) {
+        operations.push({ type: "update", ref: submissionsRef.doc(item.id), data: {
+          timestamp: item.data.timestamp, dateString: item.data.dateString
+        }});
+      }
     }
   }
 
