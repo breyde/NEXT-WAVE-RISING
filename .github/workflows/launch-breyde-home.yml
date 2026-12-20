@@ -1,4 +1,4 @@
-name: Lanzadera BREYDE HOME 1.3.1 lecturas eléctricas y ubicación
+name: Lanzadera BREYDE HOME 1.3.1 telemetría y refresco Home
 # Home weather by current location; replace Others with Termo. Rebuild after manual-unassigned correction.
 on:
   push:
