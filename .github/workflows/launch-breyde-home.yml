@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/launch-breyde-home.yml"
+      - "breyde-home-source/android/**"
   workflow_dispatch:
 permissions:
   contents: write
