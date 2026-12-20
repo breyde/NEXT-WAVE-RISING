@@ -1109,6 +1109,8 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
     }
     if (d.controlStyle == "Interruptor cuadrado" && !forceStandard) {
         SquareSwitchCard(d, switches.firstOrNull(), onToggle)
+    } else if (d.controlStyle == "Panel" && !forceStandard) {
+        PanelControlCard(d, switches.firstOrNull(), onEdit, onToggle)
     } else {
     Surface(color = CardDark, shape = RoundedCornerShape(19.dp), shadowElevation = 12.dp, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 15.dp, vertical = 13.dp)) {
@@ -1294,6 +1296,112 @@ private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?
 }
 
 @Composable
+private fun PanelControlCard(d: Device, switch: Triple<String, Boolean, String>?, onEdit: () -> Unit, onToggle: (String, Boolean) -> Unit) {
+    val on = switch?.second == true
+    val scale = d.controlSize.coerceIn(20, 100) / 100f
+    val green = Color(0xFF31E69A)
+    val shape = RoundedCornerShape(26.dp)
+    val data = remember(d.status.toString()) {
+        (0 until d.status.length()).mapNotNull { i ->
+            val item = d.status.optJSONObject(i) ?: return@mapNotNull null
+            val v = when (val raw = item.opt("value")) { is Number -> raw.toDouble(); is String -> raw.toDoubleOrNull(); else -> null } ?: return@mapNotNull null
+            item.optString("code").lowercase(Locale.ROOT) to v
+        }.toMap()
+    }
+    fun v(vararg keys: String): Double? = keys.firstNotNullOfOrNull { data[it] }
+    val power = v("cur_power")?.div(10000.0)?.let { String.format(Locale.US, "%.3f kW", it) } ?: "—"
+    val voltage = v("cur_voltage")?.div(10.0)?.let { String.format(Locale.US, "%.0f V", it) } ?: "—"
+    val current = v("cur_current")?.div(1000.0)?.let { String.format(Locale.US, "%.1f A", it) } ?: "—"
+    val leakage = v("leakage_current", "cur_leakage")?.let { String.format(Locale.US, "%.2f A", it) } ?: "—"
+    val total = v("total_forward_energy_kwh", "forward_energy_kwh")?.let { String.format(Locale.US, "%,.2f", it) } ?: "—"
+    val balance = v("balance_energy_kwh")?.let { String.format(Locale.US, "%,.2f kWh", it) } ?: "—"
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(color=Color(0xFF142B3D), shape=shape, shadowElevation=22.dp,
+            modifier=Modifier.fillMaxWidth(scale).aspectRatio(1f).border(1.dp, Color(0xFF8BD7F0).copy(alpha=.48f), shape)) {
+            Box {
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF34566B), Color(0xFF1C3A50), Color(0xFF0B1C2C)))))
+                Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Surface(color=Color(0xFFDAE5EA), shape=RoundedCornerShape(8.dp), modifier=Modifier.size(27.dp)) {
+                            Box(contentAlignment=Alignment.Center) { Icon(Icons.Default.ElectricMeter, null, tint=Color(0xFF24445A), modifier=Modifier.size(19.dp)) }
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        Text(d.title.uppercase(), color=Color.White, fontSize=10.sp, fontWeight=FontWeight.ExtraBold, maxLines=1, modifier=Modifier.weight(1f))
+                        Surface(color=if(on) green.copy(alpha=.2f) else Color(0xFF526170), shape=CircleShape,
+                            modifier=Modifier.clickable(enabled=d.online && switch!=null) { switch?.let { onToggle(it.first,!it.second) } }) {
+                            Row(Modifier.padding(horizontal=7.dp, vertical=4.dp), verticalAlignment=Alignment.CenterVertically) {
+                                Box(Modifier.size(6.dp).background(if(on) green else Muted, CircleShape))
+                                Spacer(Modifier.width(4.dp)); Text(if(on) "ON" else "OFF", color=Color.White, fontSize=8.sp, fontWeight=FontWeight.Bold)
+                            }
+                        }
+                        IconButton(onClick=onEdit, modifier=Modifier.size(27.dp)) { Icon(Icons.Default.Edit, "Editar", tint=Color.White, modifier=Modifier.size(14.dp)) }
+                    }
+                    Column(Modifier.fillMaxWidth().background(Color(0x332D526A), RoundedCornerShape(11.dp)).padding(horizontal=9.dp, vertical=5.dp)) {
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Icon(Icons.Default.Bolt, null, tint=Color(0xFFFFC64D), modifier=Modifier.size(19.dp))
+                            Spacer(Modifier.width(5.dp)); Text(total, color=Color.White, fontSize=19.sp, fontWeight=FontWeight.ExtraBold, maxLines=1)
+                            Spacer(Modifier.width(4.dp)); Text("kWh", color=Color(0xFFDAE7EF), fontSize=9.sp)
+                        }
+                        Text("Total forward energy (kWh)", color=Color(0xFFB6C8D4), fontSize=7.sp)
+                        Text(balance, color=Color.White, fontSize=11.sp, fontWeight=FontWeight.Bold)
+                        Text("Balance of energy (kWh)", color=Color(0xFFB6C8D4), fontSize=7.sp)
+                    }
+                    Row(Modifier.weight(1f), horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                            PanelMetric(Icons.Default.Bolt, "Active Power", power, Modifier.weight(1f))
+                            PanelMetric(Icons.Default.CurrentFlow, "Current", current, Modifier.weight(1f))
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                            PanelMetric(Icons.Default.Waves, "Voltage", voltage, Modifier.weight(1f))
+                            PanelMetric(Icons.Default.GppMaybe, "Leakage Current", leakage, Modifier.weight(1f))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().background(Color(0x332D526A), RoundedCornerShape(8.dp)).padding(6.dp), verticalAlignment=Alignment.CenterVertically) {
+                        Column(Modifier.weight(.9f)) {
+                            Text("— kWh", color=Color.White, fontSize=11.sp, fontWeight=FontWeight.Bold)
+                            Text("Histórico horario no disponible", color=Color(0xFFB6C8D4), fontSize=6.sp, maxLines=1)
+                        }
+                        Row(Modifier.weight(1.1f).height(20.dp), horizontalArrangement=Arrangement.spacedBy(2.dp), verticalAlignment=Alignment.Bottom) {
+                            repeat(24) { Box(Modifier.weight(1f).fillMaxHeight(.22f).background(Color(0x668BA8BA), RoundedCornerShape(topStart=2.dp, topEnd=2.dp))) }
+                        }
+                    }
+                    HorizontalDivider(color=Color(0x558BA8BA), thickness=.7.dp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceEvenly, verticalAlignment=Alignment.CenterVertically) {
+                        PanelAction(Icons.Default.PowerSettingsNew, "Power: " + if(on) "ON" else "OFF", switch!=null && d.online) { switch?.let { onToggle(it.first,!it.second) } }
+                        PanelAction(Icons.Default.Paid, "Expense", false) {}
+                        PanelAction(Icons.Default.Schedule, "Schedule", false) {}
+                        PanelAction(Icons.Default.Settings, "Settings", true, onEdit)
+                    }
+                    Text("Click to view operation record  ›", color=Color(0xFFB6C8D4), fontSize=7.sp, modifier=Modifier.fillMaxWidth(), textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                }
+            }
+        }
+        ElectricalReadout(d.status, Modifier.fillMaxWidth(scale).padding(top=4.dp))
+    }
+}
+
+@Composable
+private fun PanelMetric(icon: ImageVector, label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(color=Color(0x443F6C84), shape=RoundedCornerShape(9.dp), modifier=modifier.border(.7.dp, Color(0x668CB7C9), RoundedCornerShape(9.dp))) {
+        Column(Modifier.fillMaxSize().padding(horizontal=7.dp, vertical=4.dp), verticalArrangement=Arrangement.Center) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Icon(icon, null, tint=Color(0xFFCFDDE5), modifier=Modifier.size(10.dp))
+                Spacer(Modifier.width(4.dp)); Text(label, color=Color(0xFFB6C8D4), fontSize=7.sp, maxLines=1)
+            }
+            Text(value, color=Color.White, fontSize=11.sp, fontWeight=FontWeight.Bold, maxLines=1)
+        }
+    }
+}
+
+@Composable
+private fun PanelAction(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Column(horizontalAlignment=Alignment.CenterHorizontally, modifier=Modifier.clickable(enabled=enabled, onClick=onClick).padding(horizontal=2.dp, vertical=1.dp)) {
+        Icon(icon, null, tint=if(enabled) Color(0xFFD8E8F0) else Color(0xFF8196A5), modifier=Modifier.size(13.dp))
+        Text(label, color=if(enabled) Color(0xFFE7F0F5) else Color(0xFF8196A5), fontSize=6.sp, maxLines=1)
+    }
+}
+
+@Composable
 private fun ElectricalReadout(status: JSONArray, modifier: Modifier = Modifier) {
     data class Metric(val label: String, val value: Double, val unit: String, val digits: Int)
     val metrics = remember(status.toString()) {
@@ -1385,10 +1493,10 @@ private fun DeviceEditor(device: Device, onDismiss: () -> Unit, onSave: (Device)
                 ExposedDropdownMenuBox(expanded = styleExpanded, onExpandedChange = { styleExpanded = !styleExpanded }) {
                     OutlinedTextField(value = controlStyle, onValueChange = {}, readOnly = true, label = { Text("Diseño del control") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(styleExpanded) }, modifier = Modifier.menuAnchor().fillMaxWidth())
                     ExposedDropdownMenu(expanded = styleExpanded, onDismissRequest = { styleExpanded = false }) {
-                        listOf("Estándar", "Interruptor cuadrado").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { controlStyle = option; styleExpanded = false }) }
+                        listOf("Estándar", "Interruptor cuadrado", "Panel").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { controlStyle = option; styleExpanded = false }) }
                     }
                 }
-                if (controlStyle == "Interruptor cuadrado") {
+                if (controlStyle == "Interruptor cuadrado" || controlStyle == "Panel") {
                     ExposedDropdownMenuBox(expanded = sizeExpanded, onExpandedChange = { sizeExpanded = !sizeExpanded }) {
                         OutlinedTextField(value = "$controlSize%", onValueChange = {}, readOnly = true,
                             label = { Text("Tamaño del interruptor") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(sizeExpanded) },
