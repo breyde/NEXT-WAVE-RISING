@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -633,9 +634,9 @@ private fun NeonTabHeader(
     ) {
         Column(Modifier.padding(horizontal = 17.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("BREYDE  ／／", modifier = Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Accent, letterSpacing = 3.sp)
+                Text("BREYDE  ／／", modifier = Modifier.weight(1f), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Accent, letterSpacing = 2.sp)
                 NeonHeaderAction(Icons.Default.Edit, Color(0xFFFFC45B), "Ordenar", onEdit)
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(5.dp))
                 NeonHeaderAction(Icons.Default.Add, Color(0xFF65DFFF), "Añadir", onAdd)
                 Spacer(Modifier.width(7.dp))
                 NeonHeaderAction(Icons.Default.Tune, Color(0xFFD18BFF), "Configurar", onConfigure)
@@ -657,7 +658,7 @@ private fun NeonHeaderAction(icon: ImageVector, glow: Color, label: String, onCl
         color = Color(0xFF26334B),
         shape = CircleShape,
         shadowElevation = 9.dp,
-        modifier = Modifier.size(39.dp).border(1.2.dp, glow.copy(alpha = 0.9f), CircleShape).clickable(onClick = onClick)
+        modifier = Modifier.size(34.dp).border(1.2.dp, glow.copy(alpha = 0.9f), CircleShape).clickable(onClick = onClick)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, tint = glow, modifier = Modifier.size(19.dp))
