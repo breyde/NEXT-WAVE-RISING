@@ -775,62 +775,140 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
 private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?, onToggle: (String, Boolean) -> Unit) {
     val isOn = switch?.second == true
     val scale = d.controlSize.coerceIn(20, 100) / 100f
-    val glow = if (isOn) Color(0xFF39F59B) else Color(0xFFFF666B)
-    val titleColor = if (isOn) Color(0xFF69F5B0) else Color(0xFFFF8588)
+    val glow = if (isOn) Color(0xFF42F6A2) else Color(0xFFFF6268)
+    val titleColor = if (isOn) Color(0xFF70FFC0) else Color(0xFFFF858A)
+    val cardShape = RoundedCornerShape(25.dp)
+
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Surface(
-            color = Color(0xD91B2940),
-            shape = RoundedCornerShape(25.dp),
-            shadowElevation = 20.dp,
-            tonalElevation = 3.dp,
+            color = Color(0xFF202D43),
+            shape = cardShape,
+            shadowElevation = 28.dp,
+            tonalElevation = 8.dp,
             modifier = Modifier.fillMaxWidth(scale).aspectRatio(1f)
-                .border(1.4.dp, Color(0xFF71849B).copy(alpha = 0.7f), RoundedCornerShape(25.dp))
-                .clickable(enabled = d.online && switch != null) { switch?.let { onToggle(it.first, !it.second) } }
+                .border(2.dp, Color(0xFF8193A9).copy(alpha = 0.72f), cardShape)
+                .clickable(enabled = d.online && switch != null) {
+                    switch?.let { onToggle(it.first, !it.second) }
+                }
         ) {
             Box {
+                Box(
+                    Modifier.fillMaxSize().background(
+                        androidx.compose.ui.graphics.Brush.linearGradient(
+                            colors = listOf(Color(0xFF34445A), Color(0xFF1B2940), Color(0xFF111C30)),
+                            start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                            end = androidx.compose.ui.geometry.Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+                        )
+                    )
+                )
+                Box(
+                    Modifier.fillMaxSize().padding(5.dp)
+                        .border(1.dp, Color(0xFFB8C7D8).copy(alpha = 0.16f), RoundedCornerShape(21.dp))
+                )
                 Box(Modifier.fillMaxSize().background(
                     androidx.compose.ui.graphics.Brush.radialGradient(
-                        colors = listOf(glow.copy(alpha = 0.16f), Color(0xFF1B2940), Color(0xFF111C30))
+                        colors = listOf(glow.copy(alpha = 0.13f), Color.Transparent, Color.Transparent),
+                        radius = 520f
                     )
                 ))
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                     val step = 18.dp.toPx()
                     var x = 0f
                     while (x < size.width) {
-                        drawLine(Color(0xFF8DA5C0).copy(alpha = 0.075f), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 1f)
+                        drawLine(Color(0xFFA9C0D8).copy(alpha = 0.075f), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 1f)
                         x += step
                     }
                     var y = 0f
                     while (y < size.height) {
-                        drawLine(Color(0xFF8DA5C0).copy(alpha = 0.075f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1f)
+                        drawLine(Color(0xFFA9C0D8).copy(alpha = 0.075f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1f)
                         y += step
                     }
+                    drawLine(glow.copy(alpha = 0.22f), androidx.compose.ui.geometry.Offset(size.width * 0.28f, 1f), androidx.compose.ui.geometry.Offset(size.width * 0.72f, 1f), 3.dp.toPx())
+                    drawLine(glow.copy(alpha = 0.16f), androidx.compose.ui.geometry.Offset(size.width * 0.28f, size.height - 1f), androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height - 1f), 2.dp.toPx())
                 }
+
                 Column(Modifier.fillMaxSize().padding(13.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(d.title.uppercase(), modifier = Modifier.weight(1f), fontSize = (15 * scale.coerceAtLeast(0.7f)).sp,
-                            fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp, color = titleColor, maxLines = 1)
-                        Box(Modifier.size(27.dp).background(glow.copy(alpha = 0.18f), CircleShape).border(1.dp, glow, CircleShape).padding(5.dp)
-                            .background(if (d.online) glow else Muted, CircleShape))
+                        Text(
+                            d.title.uppercase(),
+                            modifier = Modifier.weight(1f),
+                            fontSize = (15 * scale.coerceAtLeast(0.7f)).sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.6.sp,
+                            color = titleColor,
+                            maxLines = 1
+                        )
+                        // Glass LED with a raised metallic bezel and a luminous core.
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFF46566C),
+                            shadowElevation = 10.dp,
+                            modifier = Modifier.size(31.dp).border(1.5.dp, Color(0xFF9EADBF).copy(alpha = 0.7f), CircleShape)
+                        ) {
+                            Box(Modifier.padding(3.dp).background(glow.copy(alpha = 0.24f), CircleShape)
+                                .border(1.dp, glow.copy(alpha = 0.8f), CircleShape).padding(3.dp)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.radialGradient(
+                                        listOf(if (d.online) glow else Muted, glow.copy(alpha = 0.72f), Color(0xFF29364A))
+                                    ), CircleShape
+                                ))
+                        }
                     }
+
                     Spacer(Modifier.weight(1f))
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Box(
-                            Modifier.size((116 * scale.coerceAtLeast(0.6f)).dp)
-                                .background(glow.copy(alpha = 0.12f), CircleShape)
-                                .border(2.dp, glow.copy(alpha = 0.55f), CircleShape).padding(8.dp)
-                                .background(Color(0xFF26364E), CircleShape)
-                                .border(2.dp, glow, CircleShape)
-                                .padding(9.dp)
-                                .background(
-                                    androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF46566D), Color(0xFF17243A))),
-                                    CircleShape
-                                )
-                                .border(1.dp, glow.copy(alpha = 0.8f), CircleShape),
-                            contentAlignment = Alignment.Center
+                        // Broad halo behind the physical push button.
+                        Surface(
+                            shape = CircleShape,
+                            color = glow.copy(alpha = 0.12f),
+                            shadowElevation = 26.dp,
+                            modifier = Modifier.size((151 * scale.coerceAtLeast(0.62f)).dp)
+                                .border(1.dp, glow.copy(alpha = 0.18f), CircleShape)
                         ) {
-                            Icon(Icons.Default.PowerSettingsNew, contentDescription = if (isOn) "Apagar" else "Encender",
-                                tint = glow, modifier = Modifier.size((57 * scale.coerceAtLeast(0.65f)).dp))
+                            Box(contentAlignment = Alignment.Center) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xFF53647A),
+                                    shadowElevation = 14.dp,
+                                    modifier = Modifier.size((130 * scale.coerceAtLeast(0.62f)).dp)
+                                        .border(2.dp, Color(0xFFA8B7C8).copy(alpha = 0.52f), CircleShape)
+                                        .padding(6.dp)
+                                ) {
+                                    Box(
+                                        Modifier.fillMaxSize().background(
+                                            androidx.compose.ui.graphics.Brush.radialGradient(
+                                                listOf(Color(0xFF65758A), Color(0xFF2A3A51), Color(0xFF17243A))
+                                            ), CircleShape
+                                        ).border(2.dp, glow.copy(alpha = 0.95f), CircleShape)
+                                            .padding(5.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = Color(0xFF26364C),
+                                            shadowElevation = 12.dp,
+                                            modifier = Modifier.fillMaxSize()
+                                                .border(2.dp, glow.copy(alpha = 0.65f), CircleShape)
+                                        ) {
+                                            Box(
+                                                Modifier.fillMaxSize().background(
+                                                    androidx.compose.ui.graphics.Brush.radialGradient(
+                                                        listOf(Color(0xFF4A5A70), Color(0xFF202E44), Color(0xFF121D30))
+                                                    ), CircleShape
+                                                ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.PowerSettingsNew,
+                                                    contentDescription = if (isOn) "Apagar" else "Encender",
+                                                    tint = glow,
+                                                    modifier = Modifier.size((58 * scale.coerceAtLeast(0.65f)).dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     Spacer(Modifier.weight(1f))
