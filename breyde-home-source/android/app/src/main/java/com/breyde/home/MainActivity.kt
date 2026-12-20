@@ -244,26 +244,39 @@ fun HomeApp() {
                 }
 
                 if (selectedTab == "Configuración") {
-                    SettingsPanel(
-                        count = devices.size,
-                        onRefresh = { refresh() },
-                        onLogin = { showSettings = true },
-                        onLogout = {
-                            securePrefs.edit().remove("api_key").apply()
-                            apiKey = ""
-                            devices = emptyList()
-                            selectedTab = "Home"
-                            showSettings = true
+                    // One scroll container owns the complete settings screen, including
+                    // connection/session controls and the full native device list.
+                    LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        item {
+                            SettingsPanel(
+                                count = devices.size,
+                                onRefresh = { refresh() },
+                                onLogin = { showSettings = true },
+                                onLogout = {
+                                    securePrefs.edit().remove("api_key").apply()
+                                    apiKey = ""
+                                    devices = emptyList()
+                                    selectedTab = "Home"
+                                    showSettings = true
+                                }
+                            )
                         }
-                    )
-                    if (devices.isNotEmpty()) {
-                        Text("Todos los dispositivos", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(top = 12.dp))
-                        Text("Vista estándar para configurar cada dispositivo.", fontSize = 11.sp, color = Muted)
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(top = 10.dp, bottom = 22.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                        item {
+                            Text("Todos los dispositivos", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(top = 8.dp))
+                            Text("Aquí siempre aparecen en formato estándar para poder configurarlos.", fontSize = 11.sp, color = Muted)
+                        }
+                        if (devices.isEmpty()) {
+                            item {
+                                Text(
+                                    if (loading) "Cargando dispositivos…" else "No hay dispositivos cargados. Pulsa «Actualizar dispositivos».",
+                                    fontSize = 13.sp, color = Muted, modifier = Modifier.padding(vertical = 18.dp)
+                                )
+                            }
+                        } else {
                             items(devices, key = { it.id }) { d ->
                                 DeviceCard(d, onEdit = { editing = d }, onToggle = { code, value -> toggle(d, code, value) }, forceStandard = true)
                             }
