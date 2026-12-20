@@ -412,7 +412,7 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
         else -> Icons.Default.Devices
     }
     if (d.controlStyle == "Interruptor cuadrado") {
-        SquareSwitchCard(d, icon, switches.firstOrNull(), onToggle)
+        SquareSwitchCard(d, switches.firstOrNull(), onToggle)
     } else {
     Surface(color = Color.White, shape = RoundedCornerShape(19.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 15.dp, vertical = 13.dp)) {
