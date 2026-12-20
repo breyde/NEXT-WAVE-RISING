@@ -70,7 +70,7 @@ jobs:
           set -euo pipefail
           APK="home-source/breyde-home-source/android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.breyde.home' versionCode='19' versionName='1.2.8'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.breyde.home' versionCode='20' versionName='1.2.8'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p release
           cp "$APK" release/BREYDE-HOME.apk
