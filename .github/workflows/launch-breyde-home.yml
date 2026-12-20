@@ -26,10 +26,11 @@ jobs:
               exit 1
             fi
           done
-      - name: Checkout BREYDE HOME source
+      - name: Checkout current BREYDE HOME source
         uses: actions/checkout@v4
         with:
-          ref: feature/breyde-home-source
+          repository: breyde/BREYDE-HOME
+          ref: main
           path: home-source
           persist-credentials: false
       - name: Set up Java 17 and Android SDK
@@ -61,12 +62,12 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Compile signed BREYDE HOME release
-        working-directory: home-source/breyde-home-source/android
+        working-directory: home-source/android
         run: gradle --no-daemon :app:assembleRelease
       - name: Verify package, version and stable signature
         run: |
           set -euo pipefail
-          APK="home-source/breyde-home-source/android/app/build/outputs/apk/release/app-release.apk"
+          APK="home-source/android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.breyde.home' versionCode='3' versionName='1.1.1'"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
