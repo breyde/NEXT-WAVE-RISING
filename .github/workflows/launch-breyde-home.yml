@@ -1,5 +1,5 @@
 name: Lanzadera BREYDE HOME 1.2.1 arrastre animado
-# Rebuild with neon tab redesign and independent per-tab layout controls.
+# Rebuild with neon tab redesign, live drag reorder and zIndex import fix.
 on:
   push:
     branches: [main]
