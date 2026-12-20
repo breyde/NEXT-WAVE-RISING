@@ -44,10 +44,13 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val Ink = Color(0xFF101A2B)
-private val Muted = Color(0xFF718096)
-private val Accent = Color(0xFF18A889)
-private val Canvas = Color(0xFFF4F7FA)
+private val Ink = Color(0xFFF1F7FF)
+private val Muted = Color(0xFFA8B5C9)
+private val Accent = Color(0xFF48E7E8)
+private val Canvas = Color(0xFF080F20)
+private val NeonViolet = Color(0xFFB65CFF)
+private val Panel = Color(0xCC17243A)
+private val CardDark = Color(0xD91B2940)
 
 private val tabs = listOf("Home", "Luces", "Calefacción", "Coche", "Otros", "Configuración")
 private val types = listOf(
@@ -103,6 +106,16 @@ fun HomeApp() {
     var showSettings by remember { mutableStateOf(apiKey.isBlank()) }
     var editing by remember { mutableStateOf<Device?>(null) }
     var gridColumns by remember { mutableIntStateOf(prefs.getInt("grid_columns", 2).coerceIn(1, 3)) }
+    var configTab by remember { mutableStateOf("Home") }
+    var tabLayouts by remember { mutableStateOf(JSONObject(prefs.getString("tab_layouts", "{}") ?: "{}")) }
+    fun columnsFor(tab: String) = tabLayouts.optJSONObject(tab)?.optInt("columns", 2)?.coerceIn(1, 3) ?: 2
+    fun saveColumns(tab: String, value: Int) {
+        val next = JSONObject(tabLayouts.toString())
+        val item = JSONObject(next.optJSONObject(tab)?.toString() ?: "{}").put("columns", value.coerceIn(1, 3))
+        next.put(tab, item); tabLayouts = next
+        prefs.edit().putString("tab_layouts", next.toString()).apply()
+        if (selectedTab == tab) gridColumns = value.coerceIn(1, 3)
+    }
     var arranging by remember { mutableStateOf(false) }
     var orderJson by remember { mutableStateOf(JSONObject(prefs.getString("device_orders", "{}") ?: "{}")) }
     val scope = rememberCoroutineScope()
@@ -220,16 +233,16 @@ fun HomeApp() {
     }
     val visible = orderedFor(selectedTab, visibleRaw)
 
-    MaterialTheme(colorScheme = lightColorScheme(primary = Accent, background = Canvas, surface = Color.White, onBackground = Ink, onSurface = Ink)) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Canvas, surface = CardDark, onBackground = Ink, onSurface = Ink)) {
         Scaffold(
             containerColor = Canvas,
             bottomBar = {
-                NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
+                NavigationBar(containerColor = Color(0xE817243A), tonalElevation = 12.dp) {
                     val icons = listOf(Icons.Default.Home, Icons.Default.Lightbulb, Icons.Default.Thermostat, Icons.Default.DirectionsCar, Icons.Default.MoreHoriz, Icons.Default.Settings)
                     tabs.forEachIndexed { index, tab ->
                         NavigationBarItem(
                             selected = selectedTab == tab,
-                            onClick = { selectedTab = tab },
+                            onClick = { selectedTab = tab; gridColumns = columnsFor(tab); arranging = false },
                             icon = { Icon(icons[index], contentDescription = tab) },
                             label = { Text(tab, fontSize = 9.sp, maxLines = 1) }
                         )
@@ -237,11 +250,11 @@ fun HomeApp() {
                 }
             }
         ) { pad ->
-            Column(Modifier.fillMaxSize().padding(pad).padding(horizontal = 18.dp)) {
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF0A1428), Color(0xFF11152B), Color(0xFF080F20)))).padding(pad).padding(horizontal = 18.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp).background(Panel, RoundedCornerShape(24.dp)).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("BREYDE", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Accent, letterSpacing = 3.sp)
-                        Text(if (selectedTab == "Home") "HOME" else selectedTab, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+                        Text("BREYDE  ／／", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Accent, letterSpacing = 3.sp)
+                        Text(if (selectedTab == "Home") "Home" else selectedTab, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                     }
                     Surface(shape = CircleShape, color = Color.White, modifier = Modifier.size(44.dp).clickable { refresh() }) {
                         Box(contentAlignment = Alignment.Center) {
@@ -257,7 +270,7 @@ fun HomeApp() {
                         SummaryCard("EN LÍNEA", devices.count { it.online }.toString(), Icons.Default.Wifi, Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(18.dp))
-                    Text("Tu hogar", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Ink)
+                    Text("Tu hogar", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     Text("Todos tus dispositivos en un solo lugar", fontSize = 12.sp, color = Muted)
                 } else if (selectedTab != "Configuración") {
                     Text(
@@ -386,39 +399,64 @@ fun HomeApp() {
 }
 
 @Composable
-private fun SettingsPanel(count: Int, columns: Int, onColumnsChange: (Int) -> Unit, onRefresh: () -> Unit, onLogin: () -> Unit, onLogout: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(color = Color.White, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+private fun SettingsPanel(
+    count: Int, configTab: String, onConfigTabChange: (String) -> Unit,
+    columns: Int, onColumnsChange: (Int) -> Unit, onArrange: () -> Unit,
+    onRefresh: () -> Unit, onLogin: () -> Unit, onLogout: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp)) {
-                Text("Conexión Tuya", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("CONFIGURAR PESTAÑA", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Accent, letterSpacing = 1.5.sp)
+                Text("Cada pestaña conserva sus propios ajustes.", fontSize = 12.sp, color = Muted)
+                Spacer(Modifier.height(12.dp))
+                var expanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
+                    OutlinedTextField(value = configTab, onValueChange = {}, readOnly = true,
+                        label = { Text("Pestaña que quieres configurar") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink, unfocusedTextColor = Ink, focusedBorderColor = Accent, unfocusedBorderColor = Muted, focusedLabelColor = Accent, unfocusedLabelColor = Muted))
+                    ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        listOf("Home", "Luces", "Calefacción", "Coche", "Otros").forEach { tab ->
+                            DropdownMenuItem(text = { Text(tab) }, onClick = { onConfigTabChange(tab); expanded = false })
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("Columnas de la cuadrícula", fontWeight = FontWeight.Bold, color = Ink)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (1..3).forEach { n ->
+                        FilterChip(selected = columns == n, onClick = { onColumnsChange(n) }, label = { Text("$n") })
+                    }
+                }
+                Text("Las filas se ajustan automáticamente a la altura real de las tarjetas.", fontSize = 11.sp, color = Muted)
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = onArrange, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF263D5A), contentColor = Accent)) {
+                    Icon(Icons.Default.DragIndicator, null); Spacer(Modifier.width(8.dp)); Text("MOVER Y ORDENAR EN $configTab")
+                }
+            }
+        }
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp)) {
+                Text("CONEXIÓN TUYA", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
                 Text("$count dispositivos detectados", fontSize = 13.sp, color = Muted)
                 Spacer(Modifier.height(14.dp))
                 Button(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Sync, null); Spacer(Modifier.width(8.dp)); Text("Actualizar dispositivos") }
                 OutlinedButton(onClick = onLogin, modifier = Modifier.fillMaxWidth()) { Text("Cambiar clave API") }
             }
         }
-        Surface(color = Color.White, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(color = Panel, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp)) {
-                Text("Cuadrícula de dispositivos", fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("Columnas para las pestañas principales.", fontSize = 12.sp, color = Muted)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (1..3).forEach { n ->
-                        FilterChip(selected = columns == n, onClick = { onColumnsChange(n) }, label = { Text(n.toString() + " columna" + if (n > 1) "s" else "") })
-                    }
-                }
-            }
-        }
-        Surface(color = Color.White, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp)) {
-                Text("Sesión", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("SESIÓN", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
                 Text("La sesión permanece guardada y cifrada en este móvil.", fontSize = 13.sp, color = Muted)
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB42318))) {
+                OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF727A))) {
                     Icon(Icons.Default.Logout, null); Spacer(Modifier.width(8.dp)); Text("Cerrar sesión")
                 }
             }
         }
-        Text("La clasificación, los nombres y los iconos se guardan en este móvil.", fontSize = 11.sp, color = Muted)
     }
 }
 
@@ -522,7 +560,7 @@ private fun ColumnScope.ReorderableDeviceGrid(
 
 @Composable
 private fun EmptyPanel(onConnect: () -> Unit) {
-    Surface(color = Color.White, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Panel, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Default.HomeWork, null, tint = Accent, modifier = Modifier.size(42.dp))
             Spacer(Modifier.height(12.dp))
@@ -536,7 +574,7 @@ private fun EmptyPanel(onConnect: () -> Unit) {
 
 @Composable
 private fun EmptyCategory(tab: String) {
-    Surface(color = Color.White, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = Panel, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Todavía no hay dispositivos aquí", fontWeight = FontWeight.Bold, color = Ink)
             Text("Abre la configuración de un dispositivo y asígnalo a $tab.", fontSize = 12.sp, color = Muted)
@@ -594,7 +632,7 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
     if (d.controlStyle == "Interruptor cuadrado" && !forceStandard) {
         SquareSwitchCard(d, switches.firstOrNull(), onToggle)
     } else {
-    Surface(color = Color.White, shape = RoundedCornerShape(19.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = CardDark, shape = RoundedCornerShape(19.dp), shadowElevation = 12.dp, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 15.dp, vertical = 13.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(color = if (d.online) Color(0xFFE7F7F2) else Color(0xFFF0F2F5), shape = RoundedCornerShape(12.dp), modifier = Modifier.size(43.dp)) {
@@ -630,7 +668,7 @@ private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?
     val isOn = switch?.second == true
     val scale = d.controlSize.coerceIn(20, 100) / 100f
     val stateColor = if (isOn) Color(0xFF18A889) else Color(0xFFE34D55)
-    val panel = Color(0xFFFAFCFD)
+    val panel = Color(0xD91B2940)
     Surface(
         color = panel,
         shape = RoundedCornerShape(30.dp),
