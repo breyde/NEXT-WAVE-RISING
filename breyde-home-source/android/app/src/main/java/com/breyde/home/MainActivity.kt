@@ -436,6 +436,9 @@ private fun ColumnScope.ReorderableDeviceGrid(
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     var gridCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val arrangingNow by rememberUpdatedState(arranging)
+
+    // Fixed columns, but no fixed row count: LazyVerticalGrid measures each
+    // row from the actual height of its tallest device card.
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns.coerceIn(1, 3)),
         state = gridState,
@@ -461,17 +464,30 @@ private fun ColumnScope.ReorderableDeviceGrid(
                     }
                     .pointerInput(d.id) {
                         awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
+                            val down = awaitFirstDown(requireUnconsumed = false)
+
+                            // Enter arrange mode only after a continuous 5-second
+                            // hold. Moving or lifting the finger cancels the hold.
                             if (!arrangingNow) {
-                                val held = withTimeoutOrNull(5000L) {
+                                val holdCancelled = withTimeoutOrNull(5000L) {
                                     while (true) {
                                         val event = awaitPointerEvent()
-                                        if (event.changes.none { it.pressed }) return@withTimeoutOrNull false
+                                        val change = event.changes.firstOrNull()
+                                            ?: return@withTimeoutOrNull true
+                                        if (!change.pressed ||
+                                            (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                                        ) return@withTimeoutOrNull true
                                     }
+                                    true
                                 }
-                                if (held != null) return@awaitEachGesture
+                                if (holdCancelled != null) return@awaitEachGesture
                                 onStartArrange()
                             }
+
+                            // Track the tile under the finger and commit one reorder
+                            // when the user releases. This avoids repeated list mutations
+                            // while the LazyVerticalGrid is still laying out.
+                            var dropTargetId: String? = null
                             while (true) {
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull() ?: break
@@ -481,12 +497,15 @@ private fun ColumnScope.ReorderableDeviceGrid(
                                     val point = grid.localPositionOf(item, change.position)
                                     val target = gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
                                         point.x >= info.offset.x && point.x <= info.offset.x + info.size.width &&
-                                        point.y >= info.offset.y && point.y <= info.offset.y + info.size.height
+                                            point.y >= info.offset.y && point.y <= info.offset.y + info.size.height
                                     }
                                     val targetId = target?.key?.toString()
-                                    if (targetId != null && targetId != d.id) onMove(d.id, targetId)
+                                    if (targetId != null && targetId != d.id) dropTargetId = targetId
                                 }
-                                if (!change.pressed) break
+                                if (!change.pressed) {
+                                    dropTargetId?.let { onMove(d.id, it) }
+                                    break
+                                }
                                 change.consume()
                             }
                         }
