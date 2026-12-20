@@ -1,5 +1,5 @@
 name: Lanzadera BREYDE HOME
-# Rebuild after Compose gesture import fix in feature/breyde-home-source.
+# Rebuild after pointer event scope correction in feature/breyde-home-source.
 on:
   push:
     branches: [main]
