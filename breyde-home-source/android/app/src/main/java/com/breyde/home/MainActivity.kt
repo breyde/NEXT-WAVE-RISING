@@ -36,6 +36,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -398,7 +399,7 @@ fun HomeApp() {
                 }
             }
         ) { pad ->
-            Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF0A1428), Color(0xFF11152B), Color(0xFF080F20)))).padding(pad).padding(horizontal = 18.dp)) {
+            Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF0A1428), Color(0xFF11152B), Color(0xFF080F20)))).padding(pad).padding(horizontal = 18.dp).then(if (selectedTab == "Home") Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
                 NeonTabHeader(
                     tab = selectedTab,
                     loading = loading,
@@ -445,6 +446,7 @@ fun HomeApp() {
                             devices = visible,
                             columns = gridColumns,
                             arranging = arranging,
+                            homeScroll = true,
                             onStartArrange = { arranging = true },
                             onMove = { from, to -> moveDevice(selectedTab, from, to) },
                             onEdit = { d -> if (!arranging) editing = d },
@@ -767,6 +769,7 @@ private fun ColumnScope.ReorderableDeviceGrid(
     devices: List<Device>,
     columns: Int,
     arranging: Boolean,
+    homeScroll: Boolean = false,
     onStartArrange: () -> Unit,
     onMove: (String, String) -> Unit,
     onEdit: (Device) -> Unit,
@@ -779,10 +782,18 @@ private fun ColumnScope.ReorderableDeviceGrid(
     val arrangingNow by rememberUpdatedState(arranging)
     val latestDevices by rememberUpdatedState(devices)
 
+    val safeColumns = columns.coerceIn(1, 3)
+    val rowCount = ((devices.size + safeColumns - 1) / safeColumns).coerceAtLeast(1)
+    val rowHeight = when (safeColumns) { 1 -> 370; 2 -> 245; else -> 205 }
+    val gridModifier = if (homeScroll) {
+        Modifier.fillMaxWidth().height((rowCount * rowHeight).dp).onGloballyPositioned { gridCoordinates = it }
+    } else {
+        Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { gridCoordinates = it }
+    }
     LazyVerticalGrid(
-        columns = GridCells.Fixed(columns.coerceIn(1, 3)),
+        columns = GridCells.Fixed(safeColumns),
         state = gridState,
-        modifier = Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { gridCoordinates = it },
+        modifier = gridModifier,
         contentPadding = PaddingValues(top = 12.dp, bottom = 22.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
