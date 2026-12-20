@@ -117,6 +117,8 @@ fun HomeApp() {
         if (selectedTab == tab) gridColumns = value.coerceIn(1, 3)
     }
     var arranging by remember { mutableStateOf(false) }
+    var showAddInfo by remember { mutableStateOf(false) }
+    var showAlerts by remember { mutableStateOf(false) }
     var orderJson by remember { mutableStateOf(JSONObject(prefs.getString("device_orders", "{}") ?: "{}")) }
     val scope = rememberCoroutineScope()
 
@@ -251,18 +253,19 @@ fun HomeApp() {
             }
         ) { pad ->
             Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF0A1428), Color(0xFF11152B), Color(0xFF080F20)))).padding(pad).padding(horizontal = 18.dp)) {
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp).background(Panel, RoundedCornerShape(24.dp)).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("BREYDE  ／／", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Accent, letterSpacing = 3.sp)
-                        Text(if (selectedTab == "Home") "Home" else selectedTab, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                    }
-                    Surface(shape = CircleShape, color = Color.White, modifier = Modifier.size(44.dp).clickable { refresh() }) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            else Icon(Icons.Default.Refresh, null, tint = Ink)
-                        }
-                    }
-                }
+                NeonTabHeader(
+                    tab = selectedTab,
+                    loading = loading,
+                    onEdit = { if (visible.isNotEmpty()) arranging = !arranging },
+                    onAdd = { showAddInfo = true },
+                    onConfigure = {
+                        configTab = if (selectedTab == "Configuración") configTab else selectedTab
+                        selectedTab = "Configuración"
+                        arranging = false
+                    },
+                    onRefresh = { refresh() },
+                    onAlerts = { showAlerts = true }
+                )
 
                 if (selectedTab == "Home") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -394,6 +397,39 @@ fun HomeApp() {
             dismissButton = {
                 if (apiKey.isNotBlank()) TextButton(onClick = { showSettings = false }) { Text("Cerrar") }
             }
+        )
+    }
+
+    if (showAddInfo) {
+        AlertDialog(
+            onDismissRequest = { showAddInfo = false },
+            title = { Text("Añadir dispositivo") },
+            text = { Text("Los dispositivos se incorporan primero desde Tuya. Cuando lo hayas añadido o vinculado allí, pulsa «Actualizar» para cargarlo en BREYDE HOME y asignarlo a esta pestaña.", color = Muted) },
+            confirmButton = {
+                TextButton(onClick = { showAddInfo = false; refresh() }) { Text("ACTUALIZAR") }
+            },
+            dismissButton = { TextButton(onClick = { showAddInfo = false }) { Text("Cerrar") } }
+        )
+    }
+
+    if (showAlerts) {
+        val tabDevices = if (selectedTab == "Home") devices else devices.filter { it.tab == selectedTab }
+        val offline = tabDevices.filter { !it.online }
+        AlertDialog(
+            onDismissRequest = { showAlerts = false },
+            title = { Text("Avisos · $selectedTab") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (offline.isEmpty()) {
+                        Text("No hay dispositivos desconectados en esta pestaña.", color = Muted)
+                    } else {
+                        Text("Dispositivos sin conexión:", color = Muted)
+                        offline.forEach { Text("• ${it.title}", color = Color(0xFFFF777F), fontWeight = FontWeight.SemiBold) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAlerts = false; refresh() }) { Text("ACTUALIZAR") } },
+            dismissButton = { TextButton(onClick = { showAlerts = false }) { Text("Cerrar") } }
         )
     }
 
@@ -567,6 +603,69 @@ private fun ColumnScope.ReorderableDeviceGrid(
 }
 
 @Composable
+private fun NeonTabHeader(
+    tab: String,
+    loading: Boolean,
+    onEdit: () -> Unit,
+    onAdd: () -> Unit,
+    onConfigure: () -> Unit,
+    onRefresh: () -> Unit,
+    onAlerts: () -> Unit
+) {
+    val subtitle = when (tab) {
+        "Home" -> "Control de tu hogar"
+        "Luces" -> "Iluminación de tu hogar"
+        "Calefacción" -> "Clima y temperatura"
+        "Coche" -> "Carga y dispositivos del vehículo"
+        "Otros" -> "Dispositivos y automatización"
+        else -> "Diseño y preferencias"
+    }
+    Surface(
+        color = Color.Transparent,
+        shape = RoundedCornerShape(25.dp),
+        shadowElevation = 18.dp,
+        modifier = Modifier.fillMaxWidth().padding(top = 13.dp, bottom = 13.dp)
+            .background(
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xD9233855), Color(0xD9162038), Color(0xD92A2448))),
+                RoundedCornerShape(25.dp)
+            )
+            .border(1.5.dp, Color(0xFF657D9D), RoundedCornerShape(25.dp))
+    ) {
+        Column(Modifier.padding(horizontal = 17.dp, vertical = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("BREYDE  ／／", modifier = Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Accent, letterSpacing = 3.sp)
+                NeonHeaderAction(Icons.Default.Edit, Color(0xFFFFC45B), "Ordenar", onEdit)
+                Spacer(Modifier.width(7.dp))
+                NeonHeaderAction(Icons.Default.Add, Color(0xFF65DFFF), "Añadir", onAdd)
+                Spacer(Modifier.width(7.dp))
+                NeonHeaderAction(Icons.Default.Tune, Color(0xFFD18BFF), "Configurar", onConfigure)
+                Spacer(Modifier.width(7.dp))
+                NeonHeaderAction(if (loading) Icons.Default.Sync else Icons.Default.Refresh, Color(0xFF62E8F0), "Actualizar", onRefresh)
+                Spacer(Modifier.width(7.dp))
+                NeonHeaderAction(Icons.Default.Notifications, Color(0xFF9CAFC9), "Avisos", onAlerts)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(tab, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+            Text(subtitle, fontSize = 13.sp, color = Color(0xFF70E8F0))
+        }
+    }
+}
+
+@Composable
+private fun NeonHeaderAction(icon: ImageVector, glow: Color, label: String, onClick: () -> Unit) {
+    Surface(
+        color = Color(0xFF26334B),
+        shape = CircleShape,
+        shadowElevation = 9.dp,
+        modifier = Modifier.size(39.dp).border(1.2.dp, glow.copy(alpha = 0.9f), CircleShape).clickable(onClick = onClick)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, tint = glow, modifier = Modifier.size(19.dp))
+        }
+    }
+}
+
+@Composable
 private fun EmptyPanel(onConnect: () -> Unit) {
     Surface(color = Panel, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -675,68 +774,69 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
 private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?, onToggle: (String, Boolean) -> Unit) {
     val isOn = switch?.second == true
     val scale = d.controlSize.coerceIn(20, 100) / 100f
-    val stateColor = if (isOn) Color(0xFF18A889) else Color(0xFFE34D55)
-    val panel = Color(0xD91B2940)
-    Surface(
-        color = panel,
-        shape = RoundedCornerShape(30.dp),
-        shadowElevation = 18.dp,
-        tonalElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth(scale).aspectRatio(1.065f)
-            .clickable(enabled = d.online && switch != null) { switch?.let { onToggle(it.first, !it.second) } }
-    ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 15.dp, vertical = 13.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    d.title.uppercase(),
-                    modifier = Modifier.weight(1f),
-                    fontSize = (15 * scale.coerceAtLeast(0.75f)).sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.2.sp,
-                    color = if (isOn) Color(0xFF18A889) else Color(0xFFD34B52),
-                    maxLines = 1
-                )
-                // Pilot light on the upper-right, glowing green when on and red when off.
-                Box(
-                    Modifier.size((25 * scale.coerceAtLeast(0.7f)).dp)
-                        .background(stateColor.copy(alpha = 0.13f), CircleShape)
-                        .padding(4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        Modifier.fillMaxSize()
-                            .background(stateColor.copy(alpha = if (d.online) 1f else 0.35f), RoundedCornerShape(50))
+    val glow = if (isOn) Color(0xFF39F59B) else Color(0xFFFF666B)
+    val titleColor = if (isOn) Color(0xFF69F5B0) else Color(0xFFFF8588)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Surface(
+            color = Color(0xD91B2940),
+            shape = RoundedCornerShape(25.dp),
+            shadowElevation = 20.dp,
+            tonalElevation = 3.dp,
+            modifier = Modifier.fillMaxWidth(scale).aspectRatio(1f)
+                .border(1.4.dp, Color(0xFF71849B).copy(alpha = 0.7f), RoundedCornerShape(25.dp))
+                .clickable(enabled = d.online && switch != null) { switch?.let { onToggle(it.first, !it.second) } }
+        ) {
+            Box {
+                Box(Modifier.fillMaxSize().background(
+                    androidx.compose.ui.graphics.Brush.radialGradient(
+                        colors = listOf(glow.copy(alpha = 0.16f), Color(0xFF1B2940), Color(0xFF111C30))
                     )
+                ))
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val step = 18.dp.toPx()
+                    var x = 0f
+                    while (x < size.width) {
+                        drawLine(Color(0xFF8DA5C0).copy(alpha = 0.075f), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 1f)
+                        x += step
+                    }
+                    var y = 0f
+                    while (y < size.height) {
+                        drawLine(Color(0xFF8DA5C0).copy(alpha = 0.075f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 1f)
+                        y += step
+                    }
                 }
-            }
-            Spacer(Modifier.weight(1f))
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(
-                    Icons.Default.PowerSettingsNew,
-                    contentDescription = if (isOn) "Encendido" else "Apagado",
-                    tint = Color(0xFF8292A8),
-                    modifier = Modifier.size((68 * scale.coerceAtLeast(0.55f)).dp)
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    if (isOn) "ON" else "OFF",
-                    fontSize = (39 * scale.coerceAtLeast(0.55f)).sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF66758A),
-                    letterSpacing = 1.sp
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.width((90 * scale.coerceAtLeast(0.55f)).dp)
-                        .height((5 * scale.coerceAtLeast(0.75f)).dp)
-                        .background(Color(0xFFD8DDE2), RoundedCornerShape(50))
-                )
-            }
-            if (switch == null || !d.online) {
-                Spacer(Modifier.height(3.dp))
-                Text(if (switch == null) "SIN INTERRUPTOR" else "SIN CONEXIÓN", color = Muted, fontSize = 8.sp)
+                Column(Modifier.fillMaxSize().padding(13.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(d.title.uppercase(), modifier = Modifier.weight(1f), fontSize = (15 * scale.coerceAtLeast(0.7f)).sp,
+                            fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp, color = titleColor, maxLines = 1)
+                        Box(Modifier.size(27.dp).background(glow.copy(alpha = 0.18f), CircleShape).border(1.dp, glow, CircleShape).padding(5.dp)
+                            .background(if (d.online) glow else Muted, CircleShape))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier.size((116 * scale.coerceAtLeast(0.6f)).dp)
+                                .background(glow.copy(alpha = 0.12f), CircleShape)
+                                .border(2.dp, glow.copy(alpha = 0.55f), CircleShape).padding(8.dp)
+                                .background(Color(0xFF26364E), CircleShape)
+                                .border(2.dp, glow, CircleShape)
+                                .padding(9.dp)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0xFF46566D), Color(0xFF17243A))),
+                                    CircleShape
+                                )
+                                .border(1.dp, glow.copy(alpha = 0.8f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.PowerSettingsNew, contentDescription = if (isOn) "Apagar" else "Encender",
+                                tint = glow, modifier = Modifier.size((57 * scale.coerceAtLeast(0.65f)).dp))
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (switch == null || !d.online) {
+                        Text(if (switch == null) "SIN INTERRUPTOR" else "SIN CONEXIÓN", color = Muted, fontSize = 8.sp)
+                    }
+                }
             }
         }
     }
