@@ -256,6 +256,19 @@ fun HomeApp() {
                             showSettings = true
                         }
                     )
+                    if (devices.isNotEmpty()) {
+                        Text("Todos los dispositivos", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(top = 12.dp))
+                        Text("Vista estándar para configurar cada dispositivo.", fontSize = 11.sp, color = Muted)
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(top = 10.dp, bottom = 22.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(devices, key = { it.id }) { d ->
+                                DeviceCard(d, onEdit = { editing = d }, onToggle = { code, value -> toggle(d, code, value) }, forceStandard = true)
+                            }
+                        }
+                    }
                 } else if (devices.isEmpty() && !loading) {
                     Spacer(Modifier.height(26.dp))
                     EmptyPanel(onConnect = { refresh() })
@@ -381,7 +394,7 @@ fun SummaryCard(label: String, value: String, icon: ImageVector, modifier: Modif
 }
 
 @Composable
-fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Unit) {
+fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Unit, forceStandard: Boolean = false) {
     val switches = (0 until d.status.length()).mapNotNull { i ->
         val s = d.status.optJSONObject(i) ?: return@mapNotNull null
         val code = s.optString("code")
@@ -411,7 +424,7 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
         d.type.contains("Enchufe") || d.type.contains("Relé") -> Icons.Default.Power
         else -> Icons.Default.Devices
     }
-    if (d.controlStyle == "Interruptor cuadrado") {
+    if (d.controlStyle == "Interruptor cuadrado" && !forceStandard) {
         SquareSwitchCard(d, switches.firstOrNull(), onToggle)
     } else {
     Surface(color = Color.White, shape = RoundedCornerShape(19.dp), modifier = Modifier.fillMaxWidth()) {
@@ -448,31 +461,69 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
 @Composable
 private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?, onToggle: (String, Boolean) -> Unit) {
     val isOn = switch?.second == true
-    val accent = if (isOn) Color(0xFF18A889) else Color(0xFFE34D55)
     val scale = d.controlSize.coerceIn(20, 100) / 100f
+    val stateColor = if (isOn) Color(0xFF18A889) else Color(0xFFE34D55)
+    val panel = Color(0xFFFAFCFD)
     Surface(
-        color = if (isOn) Color(0xFFF0FBF6) else Color(0xFFF8FAFC),
-        shape = RoundedCornerShape(28.dp), shadowElevation = 16.dp, tonalElevation = 3.dp,
-        modifier = Modifier.fillMaxWidth(scale).aspectRatio(1.12f)
+        color = panel,
+        shape = RoundedCornerShape(30.dp),
+        shadowElevation = 18.dp,
+        tonalElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth(scale).aspectRatio(1.065f)
             .clickable(enabled = d.online && switch != null) { switch?.let { onToggle(it.first, !it.second) } }
     ) {
-        Box(Modifier.fillMaxSize().padding(11.dp), contentAlignment = Alignment.Center) {
-            Surface(
-                color = if (isOn) Color(0xFFE0F5EA) else Color(0xFFF0F3F7),
-                shape = RoundedCornerShape(23.dp), shadowElevation = 9.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (isOn) Color(0xFFBFE8D5) else Color(0xFFE0E5EB)),
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Icon(Icons.Default.PowerSettingsNew, null, tint = accent, modifier = Modifier.size((54 * scale).coerceAtLeast(22f).dp))
-                    Spacer(Modifier.height(6.dp))
-                    Text(if (isOn) "ON" else "OFF", fontSize = (27 * scale).coerceAtLeast(13f).sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+        Column(Modifier.fillMaxSize().padding(horizontal = 15.dp, vertical = 13.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    d.title.uppercase(),
+                    modifier = Modifier.weight(1f),
+                    fontSize = (15 * scale.coerceAtLeast(0.75f)).sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.2.sp,
+                    color = if (isOn) Color(0xFF18A889) else Color(0xFFD34B52),
+                    maxLines = 1
+                )
+                // Pilot light on the upper-right, glowing green when on and red when off.
+                Box(
+                    Modifier.size((25 * scale.coerceAtLeast(0.7f)).dp)
+                        .background(stateColor.copy(alpha = 0.13f), CircleShape)
+                        .padding(4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .background(stateColor.copy(alpha = if (d.online) 1f else 0.35f), RoundedCornerShape(50))
+                    )
                 }
             }
+            Spacer(Modifier.weight(1f))
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(
+                    Icons.Default.PowerSettingsNew,
+                    contentDescription = if (isOn) "Encendido" else "Apagado",
+                    tint = Color(0xFF8292A8),
+                    modifier = Modifier.size((68 * scale.coerceAtLeast(0.55f)).dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (isOn) "ON" else "OFF",
+                    fontSize = (39 * scale.coerceAtLeast(0.55f)).sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF66758A),
+                    letterSpacing = 1.sp
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.width((90 * scale.coerceAtLeast(0.55f)).dp)
+                        .height((5 * scale.coerceAtLeast(0.75f)).dp)
+                        .background(Color(0xFFD8DDE2), RoundedCornerShape(50))
+                )
+            }
             if (switch == null || !d.online) {
-                Surface(color = Color(0xCCFFFFFF), shape = RoundedCornerShape(10.dp)) {
-                    Text(if (switch == null) "Sin interruptor compatible" else "Sin conexión", modifier = Modifier.padding(6.dp), fontSize = 9.sp, color = Muted)
-                }
+                Spacer(Modifier.height(3.dp))
+                Text(if (switch == null) "SIN INTERRUPTOR" else "SIN CONEXIÓN", color = Muted, fontSize = 8.sp)
             }
         }
     }
