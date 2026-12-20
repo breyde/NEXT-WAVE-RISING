@@ -315,33 +315,38 @@ fun HomeApp() {
                             saved.optString("controlStyle", "Estándar"), saved.optInt("controlSize", 100)
                         )
                     }
-                    // Home controllers (especially energy breakers) need the live DP payload,
-                    // not the abbreviated status snapshot returned by the device-list endpoint.
-                    listed.map { device ->
-                        if (device.tab != "Home") device else {
-                            try {
-                                val statusConnection = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${device.id}/status").openConnection() as HttpURLConnection
-                                statusConnection.requestMethod = "GET"
-                                statusConnection.connectTimeout = 7000
-                                statusConnection.readTimeout = 9000
-                                statusConnection.setRequestProperty("x-api-key", apiKey)
-                                val statusCode = statusConnection.responseCode
-                                val statusRaw = (if (statusCode in 200..299) statusConnection.inputStream else statusConnection.errorStream).bufferedReader().use { it.readText() }
-                                statusConnection.disconnect()
-                                if (statusCode !in 200..299) device
-                                else {
-                                    val liveStatus = JSONObject(statusRaw).optJSONArray("status") ?: device.status
-                                    // A successful live status request confirms that Tuya can currently
-                                    // reach this device, even if the list endpoint's online flag is stale.
-                                    device.copy(online = true, status = liveStatus)
+                    listed
+                }
+                // Show the complete device list immediately. Live Home telemetry is fetched
+                // separately so a slow controller can never block readers for every other device.
+                devices = fetched
+                fetched.filter { it.tab == "Home" }.forEach { device ->
+                    scope.launch {
+                        val liveStatus = try {
+                            withContext(Dispatchers.IO) {
+                                val connection = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${device.id}/status").openConnection() as HttpURLConnection
+                                connection.requestMethod = "GET"
+                                connection.connectTimeout = 4000
+                                connection.readTimeout = 5000
+                                connection.setRequestProperty("x-api-key", apiKey)
+                                try {
+                                    val responseCode = connection.responseCode
+                                    val responseText = (if (responseCode in 200..299) connection.inputStream else connection.errorStream)
+                                        .bufferedReader().use { it.readText() }
+                                    if (responseCode !in 200..299) null
+                                    else JSONObject(responseText).optJSONArray("status")
+                                } finally {
+                                    connection.disconnect()
                                 }
-                            } catch (_: Exception) {
-                                device
+                            }
+                        } catch (_: Exception) { null }
+                        if (liveStatus != null) {
+                            devices = devices.map { current ->
+                                if (current.id == device.id) current.copy(online = true, status = liveStatus) else current
                             }
                         }
                     }
                 }
-                devices = fetched
             } catch (e: Exception) {
                 error = e.message ?: "No se pudo conectar"
             }
