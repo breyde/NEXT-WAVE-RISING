@@ -338,31 +338,36 @@ async function mergeWeeklyPublicIntoSubmissions() {
   const queue = queueSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   const publicRows = publicSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   console.log("Antes de unificar: submissions=" + queue.length + ", weekly_public=" + publicRows.length);
-  if (queue.length !== 24 || publicRows.length !== 19) {
-    throw new Error("Conteos distintos de los confirmados (24 + 19). No se ha modificado ninguna colección.");
-  }
-
   const normalizeUrl = value => String(value || "").trim().split("?")[0].replace(/\/$/, "");
-  const urlToId = new Map();
+  const queueById = new Map(queue.map(item => [item.id, item]));
+  const queueByUrl = new Map();
   for (const item of queue) {
     const url = normalizeUrl(item.url);
-    if (url && urlToId.has(url)) throw new Error("Hay canciones duplicadas por URL dentro de submissions. Se cancela sin cambios.");
-    if (url) urlToId.set(url, item.id);
+    if (url && queueByUrl.has(url)) throw new Error("Hay canciones duplicadas por URL dentro de submissions. Se cancela sin cambios.");
+    if (url) queueByUrl.set(url, item);
   }
 
+  // weekly_public ya contiene la vista completa (43); importar solo las canciones
+  // que realmente falten en submissions, comparando primero ID y después URL.
   const additions = [];
+  const matchedPublicByQueueId = new Map();
+  const seenPublicUrls = new Set();
   for (const item of publicRows) {
     const url = normalizeUrl(item.url);
-    if (url && urlToId.has(url)) {
-      throw new Error("Una de las 19 canciones públicas ya existe en submissions. Se cancela para no alterar el total de 43.");
+    if (url && seenPublicUrls.has(url)) continue;
+    if (url) seenPublicUrls.add(url);
+    const match = queueById.get(item.id) || (url ? queueByUrl.get(url) : null);
+    if (match) {
+      matchedPublicByQueueId.set(match.id, item);
+      continue;
     }
-    let id = item.id;
-    if (queueSnap.docs.some(doc => doc.id === id)) id = "weekly_public_legacy_" + id;
-    if (url) urlToId.set(url, id);
-    additions.push({ id, data: Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id")) });
+    additions.push({ id: item.id, data: Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id")) });
   }
-  if (queue.length + additions.length !== 43) {
-    throw new Error("La combinación no produce exactamente 43 canciones. No se ha modificado ninguna colección.");
+  const finalCount = queue.length + additions.length;
+  console.log("Unión sin duplicados: submissions=" + queue.length +
+    ", nuevos desde weekly_public=" + additions.length + ", total=" + finalCount);
+  if (finalCount !== 43) {
+    throw new Error("La unión real produce " + finalCount + " canciones, no 43. No se ha modificado ninguna colección.");
   }
 
   const isBeforeCutoff = item => {
@@ -378,8 +383,10 @@ async function mergeWeeklyPublicIntoSubmissions() {
   };
 
   const finalRows = [...queue, ...additions].map(item => {
-    const data = Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id"));
-    if (isBeforeCutoff(data)) {
+    const publicMatch = matchedPublicByQueueId.get(item.id) || {};
+    const data = { ...Object.fromEntries(Object.entries(publicMatch).filter(([key]) => key !== "id")), ...Object.fromEntries(Object.entries(item).filter(([key]) => key !== "id")) };
+    const publicDateIsOld = isBeforeCutoff(publicMatch);
+    if (isBeforeCutoff(data) || publicDateIsOld) {
       data.timestamp = now;
       data.dateString = madridDateTime;
     }
