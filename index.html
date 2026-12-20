@@ -3981,12 +3981,39 @@
     };
     window.deleteAdminTrack = async (collection,id) => {
       if (!["submissions","monthly_list","annual_list","top_annual"].includes(collection)) return;
-      if(!confirm("¿Eliminar este tema?"))return; try{await db.collection(collection).doc(id).delete();await loadAllLists();}catch(e){alert("No se pudo eliminar: "+e.message);}
+      if(!confirm("¿Eliminar este tema?"))return; try{if(collection==="submissions"){const batch=db.batch();batch.delete(db.collection("submissions").doc(id));batch.delete(db.collection("weekly_public").doc(id));await batch.commit();}else{await db.collection(collection).doc(id).delete();}await loadAllLists();}catch(e){alert("No se pudo eliminar: "+e.message);}
     };
     window.addTopAnnualTrack = async () => {
       const artist=prompt("Artista:"); if(artist===null)return; const title=prompt("Título:"); if(title===null)return; const url=prompt("Enlace Spotify:"); if(url===null)return;
       if(!artist.trim()||!title.trim()||!url.trim())return alert("Completa los tres campos."); try{await db.collection("top_annual").add({artist:artist.trim(),title:title.trim(),url:url.trim().split("?")[0],timestamp:Date.now()});await loadAllLists();}catch(e){alert("No se pudo añadir: "+e.message);}
     };
+    // Mantiene weekly_public como espejo exacto y sin datos privados de submissions.
+    // submissions es la cola maestra; los visitantes leen el espejo seguro.
+    async function syncWeeklyPublicMirror(queueDocs) {
+      const publicRef = db.collection("weekly_public");
+      const currentPublic = await publicRef.get();
+      const allowedFields = ["artist", "title", "url", "timestamp", "dateString", "userKey", "country", "countryCode", "flag"];
+      const queueIds = new Set(queueDocs.map(doc => doc.id));
+      const operations = [];
+      for (const doc of queueDocs) {
+        const source = doc.data(), safe = {};
+        for (const key of allowedFields) if (source[key] !== undefined) safe[key] = source[key];
+        operations.push({ type: "set", ref: publicRef.doc(doc.id), data: safe });
+      }
+      for (const doc of currentPublic.docs) if (!queueIds.has(doc.id)) operations.push({ type: "delete", ref: doc.ref });
+      for (let i = 0; i < operations.length; i += 400) {
+        const batch = db.batch();
+        for (const op of operations.slice(i, i + 400)) {
+          if (op.type === "set") batch.set(op.ref, op.data, { merge: false });
+          else batch.delete(op.ref);
+        }
+        await batch.commit();
+      }
+      const verify = await publicRef.get(), publicIds = new Set(verify.docs.map(doc => doc.id));
+      if (verify.size !== queueDocs.length || queueDocs.some(doc => !publicIds.has(doc.id))) throw new Error("El espejo semanal no coincide con submissions.");
+      return verify.size;
+    }
+
     async function loadAllLists() {
       const isCurator = auth.currentUser && auth.currentUser.email === "br3yda@gmail.com";
       const [votersRes, activeRes, subRes, monthlyRes, annualRes, topRes] = await Promise.allSettled([
@@ -4069,20 +4096,14 @@
       const aSub = $("submissionsList"), pSub = $("publicSubmissionsList");
       if (subRes.status === "fulfilled") {
         subs = subRes.value.docs.map(d => ({ id: d.id, ...d.data() }));
-        if (auth.currentUser && auth.currentUser.email === "br3yda@gmail.com") {
+        if (isCurator) {
           try {
-            const publicSnap = await db.collection("weekly_public").get();
-            const publicIds = new Set(publicSnap.docs.map(d => d.id));
-            const missing = subs.filter(x => !publicIds.has(x.id));
-            for (let i = 0; i < missing.length; i += 450) {
-              const batch = db.batch();
-              missing.slice(i, i + 450).forEach(x => batch.set(db.collection("weekly_public").doc(x.id), {
-                artist: x.artist || "", title: x.title || "", url: x.url || "",
-                timestamp: Number(x.timestamp) || Date.now(), dateString: x.dateString || ""
-              }));
-              await batch.commit();
-            }
-          } catch (mirrorError) { console.warn("No se pudo sincronizar la cola pública:", mirrorError); }
+            await syncWeeklyPublicMirror(subRes.value.docs);
+          } catch (mirrorError) {
+            console.error("No se pudo verificar el espejo público de la cola semanal:", mirrorError);
+            const syncStatus = $("manualListRotationStatus");
+            if (syncStatus) syncStatus.textContent = "⚠️ La cola maestra está cargada, pero el espejo público necesita sincronización: " + mirrorError.message;
+          }
         }
         $("subCount").textContent = $("publicSubCount").textContent = subs.length;
         if (!subs.length) {
