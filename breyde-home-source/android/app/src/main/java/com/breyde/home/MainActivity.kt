@@ -599,7 +599,7 @@ fun HomeApp() {
                         item { CarHeroPanel(devices = visible) }
                         if (visible.isEmpty()) item { EmptyCategory("Coche") }
                         items(visible, key = { it.id }) { d ->
-                            WallboxCard(d, onEdit = { editing = d }, onToggle = { code, value -> toggle(d, code, value) })
+                            WallboxCard(d, onEdit = { editing = d }, onInspect = { inspecting = d }, onToggle = { code, value -> toggle(d, code, value) })
                         }
                     }
                 } else if (selectedTab == "Configuración") {
@@ -1183,7 +1183,7 @@ private fun CarHudIllustration(modifier: Modifier=Modifier) {
     )
 }
 @Composable
-private fun WallboxCard(d: Device,onEdit:()->Unit,onToggle:(String,Boolean)->Unit) {
+private fun WallboxCard(d: Device,onEdit:()->Unit,onInspect:()->Unit,onToggle:(String,Boolean)->Unit) {
     val switches=(0 until d.status.length()).mapNotNull { i -> val x=d.status.optJSONObject(i) ?: return@mapNotNull null; val code=x.optString("code"); if(code.startsWith("switch") && x.opt("value") is Boolean) Triple(code,x.optBoolean("value"),code) else null }
     val percent=carNumber(d,listOf("charge_percent","charging_percent","charge_percentage","battery_percent","soc"))
     val power=carNumber(d,listOf("charging_power","active_power","power_kw"))
@@ -1200,7 +1200,8 @@ private fun WallboxCard(d: Device,onEdit:()->Unit,onToggle:(String,Boolean)->Uni
                     Spacer(Modifier.height(5.dp))
                     Text(if(d.online) "● ONLINE" else "● OFFLINE",color=if(d.online) Color(0xFF65F4A8) else Muted,fontSize=10.sp,fontWeight=FontWeight.Bold)
                 }
-                IconButton(onClick=onEdit) { Icon(Icons.Default.Tune,"Configurar Wallbox",tint=Muted) }
+                IconButton(onClick=onInspect) { Icon(Icons.Default.AddCircle,"Detalles completos",tint=Accent) }
+                IconButton(onClick=onEdit) { Icon(Icons.Default.Tune,"Personalizar Wallbox",tint=Muted) }
             }
             if(percent!=null || power!=null || charging) {
                 Spacer(Modifier.height(14.dp))
@@ -1639,6 +1640,60 @@ private fun ElectricalValue(label: String, value: String) {
         Text(label, fontSize = 8.sp, color = Muted, fontWeight = FontWeight.Bold)
         Text(value, fontSize = 13.sp, color = Ink, fontWeight = FontWeight.Bold)
     }
+}
+
+@Composable
+private fun DeviceDetailsDialog(device: Device, onDismiss: () -> Unit) {
+    val rows = remember(device.id, device.status.toString()) {
+        (0 until device.status.length()).mapNotNull { index ->
+            val item = device.status.optJSONObject(index) ?: return@mapNotNull null
+            val code = item.optString("code").ifBlank { "Dato ${index + 1}" }
+            val raw = item.opt("value")
+            val value = when (raw) {
+                null, JSONObject.NULL -> "—"
+                is JSONObject, is JSONArray -> raw.toString()
+                else -> raw.toString()
+            }
+            code to value
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text(device.title, color = Ink, fontWeight = FontWeight.Bold)
+                Text("FICHA DEL DISPOSITIVO", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(if (device.online) "● ONLINE" else "● OFFLINE", color = if (device.online) Color(0xFF65F4A8) else Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("Tipo: ${device.type}", color = Muted, fontSize = 12.sp)
+                if (device.room.isNotBlank()) Text("Habitación: ${device.room}", color = Muted, fontSize = 12.sp)
+                if (device.account.isNotBlank()) Text("Cuenta: ${device.account}", color = Muted, fontSize = 12.sp)
+                Text("ID: ${device.id}", color = Muted, fontSize = 10.sp)
+                HorizontalDivider(color = Color(0xFF52627A))
+                Text("DATOS Y ESTADOS DEVUELTOS POR TUYA (${rows.size})", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                if (rows.isEmpty()) {
+                    Text("Tuya no ha devuelto lecturas para este dispositivo. Actualiza el estado cuando esté conectado.", color = Muted, fontSize = 12.sp)
+                } else {
+                    rows.forEach { (code, value) ->
+                        Surface(color = Color(0xFF17263B), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(code.replace('_', ' '), color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                Text(value, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
+                Text("Esta ficha muestra los datos reales que expone la API vinculada. Los ajustes internos exclusivos de la app Tuya no están disponibles mediante esta API.", color = Muted, fontSize = 10.sp)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("CERRAR", color = Accent) } }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
