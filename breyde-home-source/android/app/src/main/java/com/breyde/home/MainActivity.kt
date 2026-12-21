@@ -125,6 +125,7 @@ fun HomeApp() {
     var apiKey by remember { mutableStateOf(securePrefs.getString("api_key", "") ?: "") }
     var devices by remember { mutableStateOf(listOf<Device>()) }
     var loading by remember { mutableStateOf(false) }
+    var commandInFlight by remember { mutableStateOf(setOf<String>()) }
     var error by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("Home") }
     var showSettings by remember { mutableStateOf(apiKey.isBlank()) }
