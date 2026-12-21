@@ -88,3 +88,5 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 # Retry 1.3.5 after correcting the device-card edit icon compile issue.
+
+# Rebuild 1.3.5 after explicit Text qualification in the editor control.
