@@ -125,6 +125,7 @@ fun HomeApp() {
     var apiKey by remember { mutableStateOf(securePrefs.getString("api_key", "") ?: "") }
     var devices by remember { mutableStateOf(listOf<Device>()) }
     var loading by remember { mutableStateOf(false) }
+    var commandInFlight by remember { mutableStateOf(setOf<String>()) }
     var error by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("Home") }
     var showSettings by remember { mutableStateOf(apiKey.isBlank()) }
@@ -357,8 +358,11 @@ fun HomeApp() {
     }
 
     fun toggle(d: Device, code: String, value: Boolean) {
-        // Optimistic UI: reflect the user's tap immediately, then reconcile with Tuya.
-        fun setLocalSwitch(deviceId: String, switchCode: String, switchValue: Boolean) {
+        if (d.id in commandInFlight || apiKey.isBlank()) return
+        commandInFlight = commandInFlight + d.id
+        error = ""
+
+        fun updateLocalSwitch(deviceId: String, switchCode: String, switchValue: Boolean) {
             devices = devices.map { current ->
                 if (current.id != deviceId) current else {
                     val updatedStatus = JSONArray()
@@ -375,33 +379,91 @@ fun HomeApp() {
             }
         }
 
-        setLocalSwitch(d.id, code, value)
+        val previousValue = (0 until d.status.length())
+            .mapNotNull { d.status.optJSONObject(it) }
+            .firstOrNull { it.optString("code") == code }
+            ?.opt("value")
+        updateLocalSwitch(d.id, code, value)
+
         scope.launch {
+            var commandAccepted = false
+            var commandError: String? = null
             try {
-                withTimeout(3000) {
+                withTimeout(35000) {
                     withContext(Dispatchers.IO) {
                         val c = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${d.id}/commands").openConnection() as HttpURLConnection
                         c.requestMethod = "POST"
                         c.doOutput = true
-                        c.connectTimeout = 2500
-                        c.readTimeout = 2500
+                        c.connectTimeout = 10000
+                        c.readTimeout = 30000
                         c.setRequestProperty("Content-Type", "application/json")
                         c.setRequestProperty("x-api-key", apiKey)
-                        c.outputStream.use {
-                            it.write(JSONObject().put("commands", JSONArray().put(JSONObject().put("code", code).put("value", value))).toString().toByteArray())
+                        try {
+                            c.outputStream.use {
+                                it.write(JSONObject().put("commands", JSONArray().put(JSONObject().put("code", code).put("value", value))).toString().toByteArray())
+                            }
+                            val responseCode = c.responseCode
+                            val stream = if (responseCode in 200..299) c.inputStream else c.errorStream
+                            val responseText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                            if (responseCode !in 200..299) {
+                                val detail = try {
+                                    val body = JSONObject(responseText)
+                                    body.optString("detail").ifBlank { body.optString("error") }.ifBlank { body.optString("message") }
+                                } catch (_: Exception) { responseText }
+                                throw Exception(detail.ifBlank { "Tuya rechazó la orden (HTTP $responseCode)" })
+                            }
+                            if (responseText.isNotBlank()) {
+                                try {
+                                    val body = JSONObject(responseText)
+                                    if (body.optBoolean("success", true).not()) {
+                                        throw Exception(body.optString("detail").ifBlank { body.optString("error") }.ifBlank { "Tuya rechazó la orden" })
+                                    }
+                                } catch (e: org.json.JSONException) {
+                                    // A successful HTTP response may contain a plain-text acknowledgement.
+                                }
+                            }
+                        } finally {
+                            c.disconnect()
                         }
+                    }
+                }
+                commandAccepted = true
+            } catch (e: Exception) {
+                commandError = e.message ?: "No se pudo enviar la orden"
+            }
+
+            // Query only this device after the command; do not reload the entire home.
+            delay(1200)
+            val actualStatus = try {
+                withContext(Dispatchers.IO) {
+                    val c = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${d.id}/status").openConnection() as HttpURLConnection
+                    c.requestMethod = "GET"
+                    c.connectTimeout = 7000
+                    c.readTimeout = 9000
+                    c.setRequestProperty("x-api-key", apiKey)
+                    try {
                         val responseCode = c.responseCode
-                        if (responseCode !in 200..299) throw Exception("Tuya no aceptó la orden")
+                        val stream = if (responseCode in 200..299) c.inputStream else c.errorStream
+                        val responseText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                        if (responseCode !in 200..299) null
+                        else JSONObject(responseText).optJSONArray("status")
+                    } finally {
                         c.disconnect()
                     }
                 }
-            } catch (_: Exception) {
-                // A failed or slow command is reconciled below against the device's real state.
-            } finally {
-                // Give the device up to three seconds to apply the command, then read its real state.
-                kotlinx.coroutines.delay(3000)
-                refresh()
+            } catch (_: Exception) { null }
+
+            if (actualStatus != null) {
+                devices = devices.map { current ->
+                    if (current.id == d.id) current.copy(online = true, status = actualStatus) else current
+                }
+            } else if (!commandAccepted && previousValue != null) {
+                updateLocalSwitch(d.id, code, previousValue == true)
             }
+            if (!commandAccepted) {
+                error = "No se pudo cambiar ${d.title}: ${commandError ?: "sin confirmación de Tuya"}"
+            }
+            commandInFlight = commandInFlight - d.id
         }
     }
 
