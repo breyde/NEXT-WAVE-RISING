@@ -87,4 +87,4 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-# Release 1.4.0: faster non-overlapping live telemetry polling, no-cache status requests, and compact V/A/W readouts.
+# Release 1.4.0: sequential live telemetry polling, retried command confirmation, no-cache status requests, and compact V/A/W readouts.
