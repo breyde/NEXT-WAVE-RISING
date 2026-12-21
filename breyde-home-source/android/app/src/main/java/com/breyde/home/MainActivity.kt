@@ -324,39 +324,8 @@ fun HomeApp() {
                     }
                     listed
                 }
-                // Show the complete device list immediately. Live Home telemetry is fetched
-                // separately so a slow controller can never block readers for every other device.
-                devices = fetched
-                fetched.forEach { device ->
-                    scope.launch {
-                        val liveStatus = try {
-                            withContext(Dispatchers.IO) {
-                                val connection = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${device.id}/status").openConnection() as HttpURLConnection
-                                connection.requestMethod = "GET"
-                                connection.connectTimeout = 4000
-                                connection.readTimeout = 5000
-                                connection.useCaches = false
-                                connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
-                                connection.setRequestProperty("Pragma", "no-cache")
-                                connection.setRequestProperty("x-api-key", apiKey)
-                                try {
-                                    val responseCode = connection.responseCode
-                                    val responseText = (if (responseCode in 200..299) connection.inputStream else connection.errorStream)
-                                        .bufferedReader().use { it.readText() }
-                                    if (responseCode !in 200..299) null
-                                    else JSONObject(responseText).optJSONArray("status")
-                                } finally {
-                                    connection.disconnect()
-                                }
-                            }
-                        } catch (_: Exception) { null }
-                        if (liveStatus != null) {
-                            devices = devices.map { current ->
-                                if (current.id == device.id && (current.status.toString() != liveStatus.toString() || !current.online)) current.copy(online = true, status = liveStatus) else current
-                            }
-                        }
-                    }
-                }
+                // La telemetría se consulta desde un único sondeo secuencial.
+                // Evita lanzar una petición por dispositivo al cargar la lista.
             } catch (e: Exception) {
                 error = e.message ?: "No se pudo conectar"
             }
@@ -478,48 +447,43 @@ fun HomeApp() {
         if (apiKey.isNotBlank() && devices.isEmpty()) refresh()
     }
 
-    // Poll each device once per cycle; await the complete cycle to prevent overlapping
-    // requests from older rounds overwriting fresher Tuya telemetry.
+    // Sondeo secuencial y escalonado: una sola lectura cada 3 segundos.
+    // Evita ráfagas simultáneas contra Tuya y nunca consulta un dispositivo con una orden activa.
     val latestDevices by rememberUpdatedState(devices)
     val latestCommands by rememberUpdatedState(commandInFlight)
     LaunchedEffect(apiKey) {
         if (apiKey.isBlank()) return@LaunchedEffect
+        var nextIndex = 0
         while (true) {
-            val snapshot = latestDevices.filterNot { it.id in latestCommands }
-            coroutineScope {
-                snapshot.map { device ->
-                    async(Dispatchers.IO) {
-                        val liveStatus = try {
-                            val connection = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${device.id}/status").openConnection() as HttpURLConnection
-                            connection.requestMethod = "GET"
-                            connection.useCaches = false
-                            connection.connectTimeout = 3500
-                            connection.readTimeout = 4500
-                            connection.useCaches = false
-                                connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
-                                connection.setRequestProperty("Pragma", "no-cache")
-                                connection.setRequestProperty("x-api-key", apiKey)
-                            connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
-                            connection.setRequestProperty("Pragma", "no-cache")
-                            try {
-                                val responseCode = connection.responseCode
-                                if (responseCode !in 200..299) null
-                                else JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optJSONArray("status")
-                            } finally {
-                                connection.disconnect()
-                            }
-                        } catch (_: Exception) { null }
-                        device.id to liveStatus
+            val candidates = latestDevices.filterNot { it.id in latestCommands }
+            if (candidates.isNotEmpty()) {
+                val device = candidates[nextIndex % candidates.size]
+                nextIndex = (nextIndex + 1) % candidates.size
+                val liveStatus = try {
+                    withContext(Dispatchers.IO) {
+                        val c = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${device.id}/status").openConnection() as HttpURLConnection
+                        c.requestMethod = "GET"
+                        c.connectTimeout = 5000
+                        c.readTimeout = 6500
+                        c.useCaches = false
+                        c.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+                        c.setRequestProperty("Pragma", "no-cache")
+                        c.setRequestProperty("x-api-key", apiKey)
+                        try {
+                            val responseCode = c.responseCode
+                            val stream = if (responseCode in 200..299) c.inputStream else c.errorStream
+                            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                            if (responseCode !in 200..299) null else JSONObject(body).optJSONArray("status")
+                        } finally { c.disconnect() }
                     }
-                }.awaitAll().forEach { (id, liveStatus) ->
-                    if (liveStatus != null) {
-                        devices = devices.map { current ->
-                            if (current.id == id) current.copy(online = true, status = liveStatus) else current
-                        }
+                } catch (_: Exception) { null }
+                if (liveStatus != null && device.id !in latestCommands) {
+                    devices = devices.map { current ->
+                        if (current.id == device.id) current.copy(online = true, status = liveStatus) else current
                     }
                 }
             }
-            delay(3500)
+            delay(3000)
         }
     }
 
