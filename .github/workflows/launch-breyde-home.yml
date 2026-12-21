@@ -86,3 +86,5 @@ jobs:
           overwrite_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+# Retry 1.3.5 after correcting the device-card edit icon compile issue.
