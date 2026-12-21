@@ -1214,7 +1214,7 @@ private fun WallboxCard(d: Device,onEdit:()->Unit,onToggle:(String,Boolean)->Uni
 }
 
 @Composable
-fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Unit, forceStandard: Boolean = false) {
+fun DeviceCard(d: Device, onEdit: () -> Unit, onInspect: () -> Unit, onToggle: (String, Boolean) -> Unit, forceStandard: Boolean = false) {
     val switches = (0 until d.status.length()).mapNotNull { i ->
         val s = d.status.optJSONObject(i) ?: return@mapNotNull null
         val code = s.optString("code")
@@ -1245,9 +1245,9 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
         else -> Icons.Default.Devices
     }
     if (d.controlStyle == "Interruptor cuadrado" && !forceStandard) {
-        SquareSwitchCard(d, switches.firstOrNull(), onToggle)
+        SquareSwitchCard(d, switches.firstOrNull(), onInspect, onToggle)
     } else if (d.controlStyle == "Panel" && !forceStandard) {
-        PanelControlCard(d, switches.firstOrNull(), onEdit, onToggle)
+        PanelControlCard(d, switches.firstOrNull(), onEdit, onInspect, onToggle)
     } else {
     Surface(color = CardDark, shape = RoundedCornerShape(19.dp), shadowElevation = 12.dp, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 15.dp, vertical = 13.dp)) {
@@ -1260,7 +1260,8 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
                     Text(d.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Text(listOf(d.type, d.room).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 10.sp, color = Muted)
                 }
-                IconButton(onClick = onEdit) { Icon(Icons.Default.Tune, "Configurar dispositivo", tint = Muted) }
+                IconButton(onClick = onInspect) { Icon(Icons.Default.AddCircle, "Detalles completos del dispositivo", tint = Accent) }
+                IconButton(onClick = onEdit) { Icon(Icons.Default.Tune, "Personalizar dispositivo", tint = Muted) }
                 Surface(color = if (d.online) Color(0xFFE7F7F2) else Color(0xFFF0F2F5), shape = CircleShape) {
                     Text(if (d.online) "ONLINE" else "OFF", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = if (d.online) Accent else Muted, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
                 }
@@ -1282,7 +1283,7 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
 }
 
 @Composable
-private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?, onToggle: (String, Boolean) -> Unit) {
+private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?, onInspect: () -> Unit, onToggle: (String, Boolean) -> Unit) {
     val isOn = switch?.second == true
     val scale = d.controlSize.coerceIn(20, 100) / 100f
     val glow = if (isOn) Color(0xFF42F6A2) else Color(0xFFFF6268)
@@ -1348,6 +1349,7 @@ private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?
                             color = titleColor,
                             maxLines = 1
                         )
+                        IconButton(onClick = onInspect, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.AddCircle, "Detalles completos", tint = Accent, modifier = Modifier.size(23.dp)) }
                         // Glass LED with a raised metallic bezel and a luminous core.
                         Surface(
                             shape = CircleShape,
@@ -1433,7 +1435,7 @@ private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?
 }
 
 @Composable
-private fun PanelControlCard(d: Device, switch: Triple<String, Boolean, String>?, onEdit: () -> Unit, onToggle: (String, Boolean) -> Unit) {
+private fun PanelControlCard(d: Device, switch: Triple<String, Boolean, String>?, onEdit: () -> Unit, onInspect: () -> Unit, onToggle: (String, Boolean) -> Unit) {
     val on = switch?.second == true
     val scale = d.controlSize.coerceIn(20, 100) / 100f
     val green = Color(0xFF31E69A)
@@ -1473,6 +1475,7 @@ private fun PanelControlCard(d: Device, switch: Triple<String, Boolean, String>?
                                 Spacer(Modifier.width(4.dp)); Text(if(on) "ON" else "OFF", color=Color.White, fontSize=8.sp, fontWeight=FontWeight.Bold)
                             }
                         }
+                        IconButton(onClick=onInspect, modifier=Modifier.size(27.dp)) { Icon(Icons.Default.AddCircle, "Detalles completos", tint=Accent, modifier=Modifier.size(16.dp)) }
                         IconButton(onClick=onEdit, modifier=Modifier.size(27.dp)) { Icon(Icons.Default.Edit, "Editar", tint=Color.White, modifier=Modifier.size(14.dp)) }
                     }
                     Column(Modifier.fillMaxWidth().background(Color(0x332D526A), RoundedCornerShape(11.dp)).padding(horizontal=9.dp, vertical=5.dp)) {
