@@ -587,6 +587,7 @@ fun HomeApp() {
                             onStartArrange = { arranging = true },
                             onMove = { from, to -> moveDevice(selectedTab, from, to) },
                             onEdit = { d -> if (!arranging) editing = d },
+                            onInspect = { d -> if (!arranging) inspecting = d },
                             onToggle = { d, code, value -> if (!arranging) toggle(d, code, value) }
                         )
                     } else if (devices.isNotEmpty()) {
@@ -645,7 +646,7 @@ fun HomeApp() {
                             }
                         } else {
                             items(devices, key = { it.id }) { d ->
-                                DeviceCard(d, onEdit = { editing = d }, onToggle = { code, value -> toggle(d, code, value) }, forceStandard = true)
+                                DeviceCard(d, onEdit = { editing = d }, onInspect = { inspecting = d }, onToggle = { code, value -> toggle(d, code, value) }, forceStandard = true)
                             }
                         }
                     }
@@ -738,6 +739,10 @@ fun HomeApp() {
             confirmButton = { TextButton(onClick = { showAlerts = false; refresh() }) { Text("ACTUALIZAR") } },
             dismissButton = { TextButton(onClick = { showAlerts = false }) { Text("Cerrar") } }
         )
+    }
+
+    inspecting?.let { current ->
+        DeviceDetailsDialog(current, onDismiss = { inspecting = null })
     }
 
     editing?.let { current ->
@@ -909,6 +914,7 @@ private fun ColumnScope.ReorderableDeviceGrid(
     onStartArrange: () -> Unit,
     onMove: (String, String) -> Unit,
     onEdit: (Device) -> Unit,
+    onInspect: (Device) -> Unit,
     onToggle: (Device, String, Boolean) -> Unit
 ) {
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
@@ -1004,7 +1010,7 @@ private fun ColumnScope.ReorderableDeviceGrid(
                         }
                     }
             ) {
-                DeviceCard(d, onEdit = { if (!arrangingNow) onEdit(d) }, onToggle = { code, value -> if (!arrangingNow) onToggle(d, code, value) })
+                DeviceCard(d, onEdit = { if (!arrangingNow) onEdit(d) }, onInspect = { if (!arrangingNow) onInspect(d) }, onToggle = { code, value -> if (!arrangingNow) onToggle(d, code, value) })
                 if (arranging) {
                     Surface(
                         color = if (isDragged) Accent.copy(alpha = 0.13f) else Accent.copy(alpha = 0.035f),
