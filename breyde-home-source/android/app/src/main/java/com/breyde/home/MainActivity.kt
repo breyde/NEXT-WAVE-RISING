@@ -1196,7 +1196,8 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
                 Column(Modifier.weight(1f)) {
                     Text(d.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Text(listOf(d.type, d.room).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 10.sp, color = Muted)
-                }                Text("⚙", color = Muted, modifier = Modifier.clickable(onClick = onEdit).padding(4.dp))
+                }
+                androidx.compose.material3.Text(text = "⚙", color = Muted, modifier = Modifier.clickable(onClick = onEdit).padding(4.dp))
                 Surface(color = if (d.online) Color(0xFFE7F7F2) else Color(0xFFF0F2F5), shape = CircleShape) {
                     Text(if (d.online) "ONLINE" else "OFF", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = if (d.online) Accent else Muted, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
                 }
