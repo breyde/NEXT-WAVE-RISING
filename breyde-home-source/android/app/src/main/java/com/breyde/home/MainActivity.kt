@@ -57,6 +57,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
@@ -405,6 +406,42 @@ fun HomeApp() {
 
     LaunchedEffect(apiKey) {
         if (apiKey.isNotBlank() && devices.isEmpty()) refresh()
+    }
+
+    // Refresh each device's live telemetry in the background without rebuilding the
+    // device list or interrupting the selected tab. A 5-second cadence keeps readings fresh.
+    val latestDevices by rememberUpdatedState(devices)
+    LaunchedEffect(apiKey) {
+        if (apiKey.isBlank()) return@LaunchedEffect
+        while (true) {
+            delay(5000)
+            val snapshot = latestDevices
+            snapshot.forEach { device ->
+                launch {
+                    val liveStatus = try {
+                        withContext(Dispatchers.IO) {
+                            val connection = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${device.id}/status").openConnection() as HttpURLConnection
+                            connection.requestMethod = "GET"
+                            connection.connectTimeout = 4000
+                            connection.readTimeout = 5000
+                            connection.setRequestProperty("x-api-key", apiKey)
+                            try {
+                                val responseCode = connection.responseCode
+                                if (responseCode !in 200..299) null
+                                else JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).optJSONArray("status")
+                            } finally {
+                                connection.disconnect()
+                            }
+                        }
+                    } catch (_: Exception) { null }
+                    if (liveStatus != null) {
+                        devices = devices.map { current ->
+                            if (current.id == device.id) current.copy(online = true, status = liveStatus) else current
+                        }
+                    }
+                }
+            }
+        }
     }
 
     LaunchedEffect(Unit) { updateWeather() }
@@ -1108,8 +1145,7 @@ private fun WallboxCard(d: Device,onEdit:()->Unit,onToggle:(String,Boolean)->Uni
             Spacer(Modifier.height(13.dp)); HorizontalDivider(color=Color(0xFF52627A).copy(alpha=.55f))
             switches.forEach { (code,value,_) -> Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically) { Text("Encendido",color=Ink,fontSize=13.sp,modifier=Modifier.weight(1f)); Switch(checked=value,onCheckedChange={onToggle(code,it)},enabled=d.online) } }
             if(switches.isEmpty()) Text("Este controlador no expone un interruptor compatible",color=Muted,fontSize=10.sp,modifier=Modifier.padding(top=9.dp))
-            ElectricalReadout(d.status, Modifier.fillMaxWidth().padding(top = 5.dp))
-        }
+            }
     }
 }
 
@@ -1144,6 +1180,7 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
         d.type.contains("Enchufe") || d.type.contains("Relé") -> Icons.Default.Power
         else -> Icons.Default.Devices
     }
+    Column(Modifier.fillMaxWidth()) {
     if (d.controlStyle == "Interruptor cuadrado" && !forceStandard) {
         SquareSwitchCard(d, switches.firstOrNull(), onToggle)
     } else if (d.controlStyle == "Panel" && !forceStandard) {
@@ -1175,9 +1212,9 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
                     }
                 }
             }
-            ElectricalReadout(d.status)
         }
     }
+    ElectricalReadout(d.status, Modifier.fillMaxWidth().padding(top = 5.dp))
     }
 }
 
@@ -1328,7 +1365,6 @@ private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?
                 }
             }
         }
-        ElectricalReadout(d.status, Modifier.fillMaxWidth(scale).padding(top = 4.dp))
     }
 }
 
