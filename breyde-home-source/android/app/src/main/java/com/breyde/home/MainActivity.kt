@@ -60,6 +60,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -472,23 +475,26 @@ fun HomeApp() {
         if (apiKey.isNotBlank() && devices.isEmpty()) refresh()
     }
 
-    // Refresh each device's live telemetry in the background without rebuilding the
-    // device list or interrupting the selected tab. A 5-second cadence keeps readings fresh.
+    // Poll each device once per cycle; await the complete cycle to prevent overlapping
+    // requests from older rounds overwriting fresher Tuya telemetry.
     val latestDevices by rememberUpdatedState(devices)
+    val latestCommands by rememberUpdatedState(commandInFlight)
     LaunchedEffect(apiKey) {
         if (apiKey.isBlank()) return@LaunchedEffect
         while (true) {
-            delay(5000)
-            val snapshot = latestDevices
-            snapshot.forEach { device ->
-                launch {
-                    val liveStatus = try {
-                        withContext(Dispatchers.IO) {
+            val snapshot = latestDevices.filterNot { it.id in latestCommands }
+            coroutineScope {
+                snapshot.map { device ->
+                    async(Dispatchers.IO) {
+                        val liveStatus = try {
                             val connection = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${device.id}/status").openConnection() as HttpURLConnection
                             connection.requestMethod = "GET"
-                            connection.connectTimeout = 4000
-                            connection.readTimeout = 5000
+                            connection.useCaches = false
+                            connection.connectTimeout = 3500
+                            connection.readTimeout = 4500
                             connection.setRequestProperty("x-api-key", apiKey)
+                            connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+                            connection.setRequestProperty("Pragma", "no-cache")
                             try {
                                 val responseCode = connection.responseCode
                                 if (responseCode !in 200..299) null
@@ -496,15 +502,18 @@ fun HomeApp() {
                             } finally {
                                 connection.disconnect()
                             }
-                        }
-                    } catch (_: Exception) { null }
+                        } catch (_: Exception) { null }
+                        device.id to liveStatus
+                    }
+                }.awaitAll().forEach { (id, liveStatus) ->
                     if (liveStatus != null) {
                         devices = devices.map { current ->
-                            if (current.id == device.id) current.copy(online = true, status = liveStatus) else current
+                            if (current.id == id) current.copy(online = true, status = liveStatus) else current
                         }
                     }
                 }
             }
+            delay(3500)
         }
     }
 
@@ -1551,88 +1560,51 @@ private fun PanelAction(icon: ImageVector, label: String, enabled: Boolean = tru
 
 @Composable
 private fun ElectricalReadout(status: JSONArray, modifier: Modifier = Modifier) {
-    data class Metric(val label: String, val display: String)
+    data class Electrical(val label: String, val value: String)
     val metrics = remember(status.toString()) {
-        val result = mutableListOf<Metric>()
-        val known = mapOf(
-            // Tuya energy-meter DPs (raw values use the device-specific scales below).
-            "cur_voltage" to Triple("Voltaje", "V", 10.0),
-            "cur_power" to Triple("Potencia", "W", 10.0),
-            "cur_current" to Triple("Amperaje", "A", 1000.0),
-            // Common SI aliases returned by plugs, relays and smart breakers.
-            "voltage" to Triple("Voltaje", "V", 1.0),
-            "voltage_a" to Triple("Voltaje fase A", "V", 1.0),
-            "voltage_b" to Triple("Voltaje fase B", "V", 1.0),
-            "voltage_c" to Triple("Voltaje fase C", "V", 1.0),
-            "voltage_phase_a" to Triple("Voltaje fase A", "V", 1.0),
-            "voltage_phase_b" to Triple("Voltaje fase B", "V", 1.0),
-            "voltage_phase_c" to Triple("Voltaje fase C", "V", 1.0),
-            "active_power" to Triple("Potencia", "W", 1.0),
-            "power" to Triple("Potencia", "W", 1.0),
-            "power_a" to Triple("Potencia fase A", "W", 1.0),
-            "power_b" to Triple("Potencia fase B", "W", 1.0),
-            "power_c" to Triple("Potencia fase C", "W", 1.0),
-            "power_kw" to Triple("Potencia", "W", 0.001),
-            "current" to Triple("Amperaje", "A", 1.0),
-            "electric_current" to Triple("Amperaje", "A", 1.0),
-            "current_a" to Triple("Amperaje fase A", "A", 1.0),
-            "current_b" to Triple("Amperaje fase B", "A", 1.0),
-            "current_c" to Triple("Amperaje fase C", "A", 1.0),
-            "frequency" to Triple("Frecuencia", "Hz", 1.0),
-            "power_factor" to Triple("Factor potencia", "", 1.0),
-            "total_forward_energy" to Triple("Energía total", "kWh", 100.0),
-            "total_forward_energy_kwh" to Triple("Energía total", "kWh", 1.0),
-            "forward_energy_kwh" to Triple("Energía", "kWh", 1.0),
-            "add_ele" to Triple("Energía", "kWh", 100.0),
-            "forward_energy" to Triple("Energía", "kWh", 100.0)
-        )
-        val labels = mapOf(
-            "leakage_current" to "Fuga", "cur_leakage" to "Fuga",
-            "residual_current" to "Corriente residual", "temperature" to "Temperatura",
-            "switch" to "Interruptor", "overload" to "Sobrecarga",
-            "power_on" to "Alimentación", "voltage_a" to "Voltaje fase A",
-            "voltage_b" to "Voltaje fase B", "voltage_c" to "Voltaje fase C",
-            "current_a" to "Corriente fase A", "current_b" to "Corriente fase B",
-            "current_c" to "Corriente fase C", "power_a" to "Potencia fase A",
-            "power_b" to "Potencia fase B", "power_c" to "Potencia fase C"
-        )
+        val values = mutableMapOf<String, Double>()
         for (i in 0 until status.length()) {
             val item = status.optJSONObject(i) ?: continue
             val code = item.optString("code").lowercase(Locale.ROOT)
-            val rawValue = item.opt("value")
-            val raw = when (rawValue) {
-                is Number -> rawValue.toDouble()
-                is String -> rawValue.toDoubleOrNull()
+            val raw = when (val v = item.opt("value")) {
+                is Number -> v.toDouble()
+                is String -> v.toDoubleOrNull()
                 else -> null
             } ?: continue
-            if (!raw.isFinite()) continue
-            val spec = known[code]
-            val display = if (spec != null) {
-                val value = raw / spec.third
-                val digits = if (spec.second == "A") 2 else if (spec.second == "W") 1 else 1
-                "${spec.first}: ${String.format(Locale.US, "%.${digits}f", value)} ${spec.second}".trim()
-            } else {
-                val label = labels[code] ?: code.replace('_', ' ').replaceFirstChar { it.uppercase() }
-                "$label: ${String.format(Locale.US, "%.2f", raw)}"
-            }
-            result.add(Metric(code, display))
+            if (raw.isFinite()) values[code] = raw
         }
-        result.distinctBy { it.label }
+        fun first(keys: List<String>): Double? = keys.firstNotNullOfOrNull { values[it] }
+        val voltage = first(listOf("cur_voltage"))?.div(10.0)
+            ?: first(listOf("voltage", "voltage_a", "voltage_phase_a", "voltage_b", "voltage_c"))
+        val current = first(listOf("cur_current"))?.div(1000.0)
+            ?: first(listOf("current", "electric_current", "current_a", "current_b", "current_c"))
+        val power = first(listOf("cur_power"))?.div(10.0)
+            ?: first(listOf("active_power", "power", "power_a", "power_b", "power_c"))
+            ?: first(listOf("power_kw"))?.times(1000.0)
+        listOfNotNull(
+            voltage?.let { Electrical("V", String.format(Locale.US, "%.1f V", it)) },
+            current?.let { Electrical("A", String.format(Locale.US, "%.2f A", it)) },
+            power?.let { Electrical("W", String.format(Locale.US, "%.1f W", it)) }
+        )
     }
     if (metrics.isEmpty()) return
-    BoxWithConstraints(modifier = modifier) {
-        val columns = when { maxWidth < 150.dp -> 1; maxWidth < 300.dp -> 2; else -> 3 }
-        Surface(color = Color(0x99202D43), shape = RoundedCornerShape(7.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                metrics.chunked(columns).forEach { line ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        line.forEach { metric ->
-                            Text(metric.display, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Medium, maxLines = 2, softWrap = true, modifier = Modifier.weight(1f).padding(horizontal = 2.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        }
-                        repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
-                    }
+    Surface(
+        color = Color(0x99202D43),
+        shape = RoundedCornerShape(7.dp),
+        modifier = modifier
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            metrics.forEach { metric ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                    Text(metric.label, color = Accent, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(metric.value, color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
+            repeat((3 - metrics.size).coerceAtLeast(0)) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
