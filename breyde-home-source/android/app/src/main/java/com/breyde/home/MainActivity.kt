@@ -408,30 +408,42 @@ fun HomeApp() {
                 commandError = e.message ?: "No se pudo enviar la orden"
             }
 
-            // Query only this device after the command; do not reload the entire home.
-            delay(1200)
-            val actualStatus = try {
-                withContext(Dispatchers.IO) {
-                    val c = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${d.id}/status").openConnection() as HttpURLConnection
-                    c.requestMethod = "GET"
-                    c.connectTimeout = 7000
-                    c.readTimeout = 9000
-                    c.setRequestProperty("x-api-key", apiKey)
-                    try {
-                        val responseCode = c.responseCode
-                        val stream = if (responseCode in 200..299) c.inputStream else c.errorStream
-                        val responseText = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                        if (responseCode !in 200..299) null
-                        else JSONObject(responseText).optJSONArray("status")
-                    } finally {
-                        c.disconnect()
+            // Confirmar el cambio con hasta tres lecturas espaciadas.
+            // Una respuesta antigua de Tuya no debe deshacer el estado optimista recién enviado.
+            var confirmedStatus: JSONArray? = null
+            var targetConfirmed = false
+            repeat(3) { attempt ->
+                if (!targetConfirmed) {
+                    delay(1500L + attempt * 1200L)
+                    val status = try {
+                        withContext(Dispatchers.IO) {
+                            val c = URL("https://breyde-home-api-gbc8.onrender.com/api/devices/${d.id}/status").openConnection() as HttpURLConnection
+                            c.requestMethod = "GET"
+                            c.connectTimeout = 7000
+                            c.readTimeout = 9000
+                            c.useCaches = false
+                            c.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+                            c.setRequestProperty("Pragma", "no-cache")
+                            c.setRequestProperty("x-api-key", apiKey)
+                            try {
+                                val responseCode = c.responseCode
+                                val stream = if (responseCode in 200..299) c.inputStream else c.errorStream
+                                val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                                if (responseCode !in 200..299) null else JSONObject(body).optJSONArray("status")
+                            } finally { c.disconnect() }
+                        }
+                    } catch (_: Exception) { null }
+                    if (status != null) {
+                        confirmedStatus = status
+                        targetConfirmed = (0 until status.length()).mapNotNull { status.optJSONObject(it) }
+                            .firstOrNull { it.optString("code") == code }?.opt("value") == value
                     }
                 }
-            } catch (_: Exception) { null }
+            }
 
-            if (actualStatus != null) {
+            if (confirmedStatus != null && targetConfirmed) {
                 devices = devices.map { current ->
-                    if (current.id == d.id) current.copy(online = true, status = actualStatus) else current
+                    if (current.id == d.id) current.copy(online = true, status = confirmedStatus!!) else current
                 }
             } else if (!commandAccepted && previousValue != null) {
                 updateLocalSwitch(d.id, code, previousValue == true)
