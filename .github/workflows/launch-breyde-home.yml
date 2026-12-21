@@ -31,7 +31,8 @@ jobs:
       - name: Checkout synced BREYDE HOME source mirror
         uses: actions/checkout@v4
         with:
-          ref: feature/breyde-home-1.4.1
+          # The 1.4.1 source is stored on the existing 1.4.0 feature branch.
+          ref: feature/breyde-home-1.4.0
           path: home-source
           persist-credentials: false
       - name: Set up Java 17 and Android SDK
@@ -66,11 +67,17 @@ jobs:
         working-directory: home-source/breyde-home-source/android
         run: gradle --no-daemon :app:assembleRelease
       - name: Verify package, version and stable signature
+        shell: bash
         run: |
           set -euo pipefail
           APK="home-source/breyde-home-source/android/app/build/outputs/apk/release/app-release.apk"
+          echo "Comprobando APK: $APK"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.breyde.home' versionCode='33' versionName='1.4.1'"
+          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
+          echo "$BADGING" | head -n 2
+          grep -F "package: name='com.breyde.home'" <<< "$BADGING"
+          grep -F "versionCode='33'" <<< "$BADGING"
+          grep -F "versionName='1.4.1'" <<< "$BADGING"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           mkdir -p release
           cp "$APK" release/BREYDE-HOME.apk
