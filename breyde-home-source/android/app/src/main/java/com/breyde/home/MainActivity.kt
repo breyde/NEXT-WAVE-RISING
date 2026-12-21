@@ -284,6 +284,7 @@ fun HomeApp() {
         if (apiKey.isBlank()) { showSettings = true; return }
         loading = true
         error = ""
+        val previousStatus = devices.associate { it.id to it.status }
         scope.launch {
             try {
                 val fetched = withContext(Dispatchers.IO) {
@@ -310,7 +311,7 @@ fun HomeApp() {
                         }
                         Device(
                             id, d.optString("name", "Dispositivo"), d.optString("room").takeUnless { it.equals("null", true) } ?: "", online,
-                            d.optString("account"), d.optJSONArray("status") ?: JSONArray(),
+                            d.optString("account"), d.optJSONArray("status")?.takeIf { it.length() > 0 } ?: previousStatus[id] ?: JSONArray(),
                             saved.optString("name"), saved.optString("tab", "").takeUnless { it == "Otros" } ?: "",
                             saved.optString("type", "Dispositivo genérico"), saved.optString("icon", "Automático"),
                             saved.optString("controlStyle", "Estándar"), saved.optInt("controlSize", 100)
@@ -343,7 +344,7 @@ fun HomeApp() {
                         } catch (_: Exception) { null }
                         if (liveStatus != null) {
                             devices = devices.map { current ->
-                                if (current.id == device.id) current.copy(online = true, status = liveStatus) else current
+                                if (current.id == device.id && (current.status.toString() != liveStatus.toString() || !current.online)) current.copy(online = true, status = liveStatus) else current
                             }
                         }
                     }
@@ -989,6 +990,7 @@ private fun NeonTabHeader(
         Column(Modifier.padding(horizontal = 17.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("BREYDE  ／／", modifier = Modifier.weight(1f), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Accent, letterSpacing = 2.sp)
+                Text("v${BuildConfig.VERSION_NAME}", fontSize = 9.sp, color = Color(0xFF9AB3CF), fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 7.dp))
                 NeonHeaderAction(Icons.Default.Edit, Color(0xFFFFC45B), "Ordenar", onEdit)
                 Spacer(Modifier.width(5.dp))
                 NeonHeaderAction(Icons.Default.Add, Color(0xFF65DFFF), "Añadir", onAdd)
@@ -1544,15 +1546,17 @@ private fun ElectricalReadout(status: JSONArray, modifier: Modifier = Modifier) 
         result.distinctBy { it.label }
     }
     if (metrics.isEmpty()) return
-    Surface(color = Color(0x99202D43), shape = RoundedCornerShape(7.dp), modifier = modifier) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            metrics.chunked(3).forEach { line ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    line.forEach { metric ->
-                        Text(metric.display, color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Medium,
-                            maxLines = 1, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    BoxWithConstraints(modifier = modifier) {
+        val columns = when { maxWidth < 150.dp -> 1; maxWidth < 300.dp -> 2; else -> 3 }
+        Surface(color = Color(0x99202D43), shape = RoundedCornerShape(7.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                metrics.chunked(columns).forEach { line ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        line.forEach { metric ->
+                            Text(metric.display, color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Medium, maxLines = 2, softWrap = true, modifier = Modifier.weight(1f).padding(horizontal = 2.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        }
+                        repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

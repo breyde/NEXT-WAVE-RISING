@@ -10,8 +10,8 @@ android {
         applicationId = "com.breyde.home"
         minSdk = 26
         targetSdk = 35
-        versionCode = 28
-        versionName = "1.3.6"
+        versionCode = 29
+        versionName = "1.3.7"
     }
     signingConfigs {
         create("breydeStable") {
@@ -27,7 +27,7 @@ android {
             isMinifyEnabled = false
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
 }
