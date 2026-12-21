@@ -125,11 +125,11 @@ fun HomeApp() {
     var apiKey by remember { mutableStateOf(securePrefs.getString("api_key", "") ?: "") }
     var devices by remember { mutableStateOf(listOf<Device>()) }
     var loading by remember { mutableStateOf(false) }
-    var commandInFlight by remember { mutableStateOf(setOf<String>()) }
     var error by remember { mutableStateOf("") }
     var selectedTab by remember { mutableStateOf("Home") }
     var showSettings by remember { mutableStateOf(apiKey.isBlank()) }
     var editing by remember { mutableStateOf<Device?>(null) }
+    var inspecting by remember { mutableStateOf<Device?>(null) }
     var gridColumns by remember { mutableIntStateOf(prefs.getInt("grid_columns", 2).coerceIn(1, 3)) }
     var configTab by remember { mutableStateOf("Home") }
     var tabLayouts by remember { mutableStateOf(JSONObject(prefs.getString("tab_layouts", "{}") ?: "{}")) }
@@ -299,9 +299,9 @@ fun HomeApp() {
                     if (code !in 200..299) throw Exception(JSONObject(raw).optString("detail", JSONObject(raw).optString("error", "Error de conexión")))
                     val arr = JSONObject(raw).optJSONArray("devices") ?: JSONArray()
                     val settings = JSONObject(prefs.getString("device_settings", "{}") ?: "{}")
-                    val listed = (0 until arr.length()).map { i ->
-                        val d = arr.getJSONObject(i)
-                        val id = d.optString("id")
+                    val listed = (0 until arr.length()).mapNotNull { i ->
+                        val d = arr.optJSONObject(i) ?: return@mapNotNull null
+                        val id = d.optString("id").takeIf { it.isNotBlank() } ?: return@mapNotNull null
                         val saved = settings.optJSONObject(id) ?: JSONObject()
                         val onlineValue = d.opt("online") ?: d.opt("is_online")
                         val online = when (onlineValue) {
