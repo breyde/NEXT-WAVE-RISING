@@ -672,6 +672,7 @@ fun HomeApp() {
                             onStartArrange = { arranging = true },
                             onMove = { from, to -> moveDevice(selectedTab, from, to) },
                             onEdit = { d -> if (!arranging) editing = d },
+                            onInspect = { d -> if (!arranging) inspecting = d },
                             onToggle = { d, code, value -> if (!arranging) toggle(d, code, value) }
                         )
                     }
