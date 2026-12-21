@@ -1,5 +1,5 @@
 name: Lanzadera BREYDE HOME 1.3.5 telemetría en tiempo real
-# Home weather by current location; replace Others with Termo. Rebuild after manual-unassigned correction.
+# Home weather by current location; replace Others with Termo. Device telemetry refreshed every 5 seconds.
 on:
   push:
     branches: [main]
