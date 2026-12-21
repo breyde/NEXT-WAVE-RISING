@@ -324,6 +324,8 @@ fun HomeApp() {
                     }
                     listed
                 }
+                // Publicar la lista recibida para que las pestañas puedan mostrar los dispositivos.
+                devices = fetched
                 // La telemetría se consulta desde un único sondeo secuencial.
                 // Evita lanzar una petición por dispositivo al cargar la lista.
             } catch (e: Exception) {
