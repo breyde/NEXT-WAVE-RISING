@@ -1145,6 +1145,7 @@ private fun WallboxCard(d: Device,onEdit:()->Unit,onToggle:(String,Boolean)->Uni
             Spacer(Modifier.height(13.dp)); HorizontalDivider(color=Color(0xFF52627A).copy(alpha=.55f))
             switches.forEach { (code,value,_) -> Row(Modifier.fillMaxWidth().padding(top=8.dp),verticalAlignment=Alignment.CenterVertically) { Text("Encendido",color=Ink,fontSize=13.sp,modifier=Modifier.weight(1f)); Switch(checked=value,onCheckedChange={onToggle(code,it)},enabled=d.online) } }
             if(switches.isEmpty()) Text("Este controlador no expone un interruptor compatible",color=Muted,fontSize=10.sp,modifier=Modifier.padding(top=9.dp))
+            ElectricalReadout(d.status, Modifier.fillMaxWidth().padding(top = 5.dp))
             }
     }
 }
@@ -1448,7 +1449,6 @@ private fun PanelControlCard(d: Device, switch: Triple<String, Boolean, String>?
                 }
             }
         }
-        ElectricalReadout(d.status, Modifier.fillMaxWidth(scale).padding(top=4.dp))
     }
 }
 
