@@ -1180,7 +1180,6 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
         d.type.contains("Enchufe") || d.type.contains("Relé") -> Icons.Default.Power
         else -> Icons.Default.Devices
     }
-    Column(Modifier.fillMaxWidth()) {
     if (d.controlStyle == "Interruptor cuadrado" && !forceStandard) {
         SquareSwitchCard(d, switches.firstOrNull(), onToggle)
     } else if (d.controlStyle == "Panel" && !forceStandard) {
@@ -1197,7 +1196,7 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
                     Text(d.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Text(listOf(d.type, d.room).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 10.sp, color = Muted)
                 }
-                androidx.compose.material3.Text(text = "⚙", color = Muted, modifier = Modifier.clickable(onClick = onEdit).padding(4.dp))
+                IconButton(onClick = onEdit) { Icon(Icons.Default.Tune, "Configurar dispositivo", tint = Muted) }
                 Surface(color = if (d.online) Color(0xFFE7F7F2) else Color(0xFFF0F2F5), shape = CircleShape) {
                     Text(if (d.online) "ONLINE" else "OFF", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = if (d.online) Accent else Muted, modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
                 }
@@ -1212,9 +1211,8 @@ fun DeviceCard(d: Device, onEdit: () -> Unit, onToggle: (String, Boolean) -> Uni
                     }
                 }
             }
+            ElectricalReadout(d.status)
         }
-    }
-    ElectricalReadout(d.status, Modifier.fillMaxWidth().padding(top = 5.dp))
     }
     }
 }
@@ -1366,6 +1364,7 @@ private fun SquareSwitchCard(d: Device, switch: Triple<String, Boolean, String>?
                 }
             }
         }
+        ElectricalReadout(d.status, Modifier.fillMaxWidth(scale).padding(top = 4.dp))
     }
 }
 
@@ -1410,7 +1409,7 @@ private fun PanelControlCard(d: Device, switch: Triple<String, Boolean, String>?
                                 Spacer(Modifier.width(4.dp)); Text(if(on) "ON" else "OFF", color=Color.White, fontSize=8.sp, fontWeight=FontWeight.Bold)
                             }
                         }
-                        Text("✎", color=Color.White, modifier=Modifier.size(18.dp).clickable(onClick=onEdit))
+                        IconButton(onClick=onEdit, modifier=Modifier.size(27.dp)) { Icon(Icons.Default.Edit, "Editar", tint=Color.White, modifier=Modifier.size(14.dp)) }
                     }
                     Column(Modifier.fillMaxWidth().background(Color(0x332D526A), RoundedCornerShape(11.dp)).padding(horizontal=9.dp, vertical=5.dp)) {
                         Row(verticalAlignment=Alignment.CenterVertically) {
@@ -1449,6 +1448,7 @@ private fun PanelControlCard(d: Device, switch: Triple<String, Boolean, String>?
                 }
             }
         }
+        ElectricalReadout(d.status, Modifier.fillMaxWidth(scale).padding(top=4.dp))
     }
 }
 
