@@ -335,6 +335,9 @@ fun HomeApp() {
                                 connection.requestMethod = "GET"
                                 connection.connectTimeout = 4000
                                 connection.readTimeout = 5000
+                                connection.useCaches = false
+                                connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+                                connection.setRequestProperty("Pragma", "no-cache")
                                 connection.setRequestProperty("x-api-key", apiKey)
                                 try {
                                     val responseCode = connection.responseCode
@@ -492,7 +495,10 @@ fun HomeApp() {
                             connection.useCaches = false
                             connection.connectTimeout = 3500
                             connection.readTimeout = 4500
-                            connection.setRequestProperty("x-api-key", apiKey)
+                            connection.useCaches = false
+                                connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+                                connection.setRequestProperty("Pragma", "no-cache")
+                                connection.setRequestProperty("x-api-key", apiKey)
                             connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
                             connection.setRequestProperty("Pragma", "no-cache")
                             try {
